@@ -37,8 +37,8 @@ final class KeyFlowTests: XCTestCase {
     func testMonthSwitcherMovesAndReturnsToToday() {
         let title = monthTitle()
         let start = title.label
-        // 在今天那一行上横向拖：月历没有翻页按钮，只能滑
-        let row = todayCell().frame.midY
+        // 取当月 15 号所在行横向拖：不能用 todayCell()，月底落在第 6 行时切到 5 行月份会滑出月历区域。
+        let row = midMonthCell().frame.midY
 
         swipeMonth(title, from: 0.85, to: 0.15, atY: row)
         XCTAssertNotEqual(title.label, start, "向左滑后月份没变")
@@ -59,6 +59,9 @@ final class KeyFlowTests: XCTestCase {
 
         let leave = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "请假")).firstMatch
         XCTAssertTrue(leave.waitForExistence(timeout: 10), "编辑器里没有「请假」")
+        // 当天编辑默认以 0.78 半高打开，顶部会露出背后被模态遮罩隐藏的日历文字；
+        // iOS 27.2 的 elementDetection OCR 会把背景文字误报为无元素文本。先展开到全高再审计编辑页本身。
+        expandSheetToLarge()
         auditAccessibility(of: "当天编辑")
         leave.tap()
         tapButton("完成")
@@ -101,7 +104,10 @@ final class KeyFlowTests: XCTestCase {
                         return "「\(element.label)」\(element.identifier) "
                             + "\(Int(frame.minX)),\(Int(frame.minY)) \(Int(frame.width))×\(Int(frame.height))"
                     } ?? "（没有元素）"
-                    issues.append("\(issue.compactDescription) — \(element)")
+                    let detail = issue.detailedDescription.isEmpty || issue.detailedDescription == issue.compactDescription
+                        ? issue.compactDescription
+                        : "\(issue.compactDescription)（\(issue.detailedDescription)）"
+                    issues.append("\(detail) — \(element)")
                     return true
                 }
                 for issue in issues { XCTFail("Accessibility audit（\(page)）：\(issue)") }
@@ -136,6 +142,28 @@ final class KeyFlowTests: XCTestCase {
         let title = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "^\\d{4}年\\d{1,2}月$")).firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 10), "找不到月份标题")
         return title
+    }
+
+    /// 当月 15 号格子：永远在第 2 或第 3 行，无论前后月是 5 行还是 6 行都在翻页器高度之内。
+    private func midMonthCell() -> XCUIElement {
+        let todayId = todayCell().identifier
+        let midId = String(todayId.dropLast(2)) + "15"
+        let cell = app.buttons[midId].firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 10), "日历上没有找到当月 15 号（\(midId)）")
+        return cell
+    }
+
+    /// 把支持 `.large` detent 的半高抽屉拉到全高（从顶部「完成」按钮所在导航栏居中位置上拉）。
+    private func expandSheetToLarge() {
+        let done = app.buttons["完成"].firstMatch
+        guard done.waitForExistence(timeout: 5) else { return }
+        let startY = done.frame.midY
+        let window = app.windows.firstMatch
+        let origin = window.coordinate(withNormalizedOffset: .zero)
+        let start = origin.withOffset(CGVector(dx: window.frame.midX, dy: startY))
+        let top = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08))
+        start.press(forDuration: 0.05, thenDragTo: top)
+        _ = waitFor(done) { $0.frame.midY < startY - 40 }
     }
 
     /// 月历会保留相邻月份的离屏格子，按「今天」这个朗读文字找，不按位置取。

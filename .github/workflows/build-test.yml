@@ -2,9 +2,9 @@ name: Build & Test
 
 on:
   push:
-    paths-ignore: ['**/*.md', 'docs/**', 'site/**']
+    paths-ignore: ['**/*.md', 'docs/**', 'site/**', '.github/dependabot.yml', '.github/workflows/deploy-pages.yml', '.github/workflows/update-holidays.yml']
   pull_request:
-    paths-ignore: ['**/*.md', 'docs/**', 'site/**']
+    paths-ignore: ['**/*.md', 'docs/**', 'site/**', '.github/dependabot.yml', '.github/workflows/deploy-pages.yml', '.github/workflows/update-holidays.yml']
   workflow_dispatch:
     inputs:
       suite:

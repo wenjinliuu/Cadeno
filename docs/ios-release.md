@@ -4,7 +4,7 @@
 
 | 项目 | 值 |
 | --- | --- |
-| App Store Connect App 名称 | 日律 - 排班工时、习惯打卡与心情日历（主要语言 zh-Hans） |
+| App Store Connect App 名称 | 日律（Apple ID `6840945260`，主要语言 zh-Hans） |
 | SKU | `cadeno-ios` |
 | Bundle ID | `com.wenjinliu.cadeno`（已启用 iCloud 与 App Groups） |
 | App 桌面显示名 | 日律 |
