@@ -1,0 +1,9 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="outer-blue-grad" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#52B2FF"/>
+      <stop offset="100%" stop-color="#2C8CEB"/>
+    </linearGradient>
+  </defs>
+  <path id="outer-blue" fill="url(#outer-blue-grad)" d="M 847.76 285.53 A 405.00 405.00 0 1 0 847.76 738.47 A 37.00 37.00 0 0 0 786.41 697.09 A 331.00 331.00 0 1 1 786.41 326.91 A 37.00 37.00 0 0 0 847.76 285.53 Z"/>
+</svg>

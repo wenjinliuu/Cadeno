@@ -2,9 +2,7 @@
   "color-space-for-untagged-svg-colors" : "display-p3",
   "fill-specializations" : [
     {
-      "value" : {
-        "solid" : "display-p3:1.00000,1.00000,1.00000,1.00000"
-      }
+      "value" : "system-light"
     },
     {
       "appearance" : "dark",
@@ -13,117 +11,338 @@
   ],
   "groups" : [
     {
-      "blur-material" : 0.08,
+      "blur-material" : 0,
       "hidden" : false,
       "layers" : [
         {
-          "glass" : true,
-          "hidden" : false,
-          "image-name" : "ActiveDay.svg",
-          "name" : "ActiveDay"
-        }
-      ],
-      "lighting" : "individual",
-      "shadow" : {
-        "kind" : "none",
-        "opacity" : 0
-      },
-      "specular" : true,
-      "translucency" : {
-        "enabled" : true,
-        "value" : 0.06
-      }
-    },
-    {
-      "blur-material" : 0.04,
-      "hidden" : false,
-      "layers" : [
-        {
+          "blend-mode-specializations" : [
+            {
+              "value" : "multiply"
+            },
+            {
+              "appearance" : "dark",
+              "value" : "screen"
+            },
+            {
+              "appearance" : "tinted",
+              "value" : "normal"
+            }
+          ],
           "fill-specializations" : [
             {
               "value" : {
-                "solid" : "display-p3:0.84314,0.85098,0.87059,1.00000"
+                "automatic-gradient" : "display-p3:0.65637,0.50753,0.96451,1.00000"
               }
             },
             {
               "appearance" : "dark",
               "value" : {
-                "solid" : "display-p3:0.33333,0.35686,0.40392,1.00000"
+                "automatic-gradient" : "display-p3:0.67736,0.53827,0.95646,1.00000"
               }
             }
           ],
           "glass" : true,
           "hidden" : false,
-          "image-name" : "DateDots.svg",
-          "name" : "DateDots"
+          "image-name" : "InnerViolet.svg",
+          "name" : "InnerViolet",
+          "opacity" : 0.84
         }
       ],
       "lighting" : "individual",
-      "shadow" : {
-        "kind" : "none",
-        "opacity" : 0
-      },
-      "specular" : false,
-      "translucency" : {
-        "enabled" : true,
-        "value" : 0.04
-      }
-    },
-    {
-      "blur-material" : 0.12,
-      "hidden" : false,
-      "layers" : [
+      "shadow-specializations" : [
         {
-          "glass" : true,
-          "hidden" : false,
-          "image-name" : "CalendarHeader.svg",
-          "name" : "CalendarHeader"
+          "value" : {
+            "kind" : "layer-color",
+            "opacity" : 0.26
+          }
+        },
+        {
+          "appearance" : "dark",
+          "value" : {
+            "kind" : "neutral",
+            "opacity" : 0.38
+          }
+        },
+        {
+          "appearance" : "tinted",
+          "value" : {
+            "kind" : "neutral",
+            "opacity" : 0.38
+          }
         }
       ],
-      "lighting" : "individual",
-      "shadow" : {
-        "kind" : "layer-color",
-        "opacity" : 0.08
-      },
       "specular" : true,
       "translucency" : {
         "enabled" : true,
-        "value" : 0.08
+        "value" : 0.48
       }
     },
     {
-      "blur-material" : 0.08,
+      "blur-material" : 0,
       "hidden" : false,
       "layers" : [
         {
+          "blend-mode-specializations" : [
+            {
+              "value" : "multiply"
+            },
+            {
+              "appearance" : "dark",
+              "value" : "screen"
+            },
+            {
+              "appearance" : "tinted",
+              "value" : "normal"
+            }
+          ],
           "fill-specializations" : [
             {
               "value" : {
-                "solid" : "display-p3:1.00000,1.00000,1.00000,1.00000"
+                "automatic-gradient" : "display-p3:0.92784,0.55313,0.40456,1.00000"
               }
             },
             {
               "appearance" : "dark",
               "value" : {
-                "solid" : "display-p3:0.08235,0.09804,0.13333,1.00000"
+                "automatic-gradient" : "display-p3:0.93010,0.55865,0.40368,1.00000"
               }
             }
           ],
           "glass" : true,
           "hidden" : false,
-          "image-name" : "CalendarBackground.svg",
-          "name" : "CalendarBackground"
+          "image-name" : "InnerCoral.svg",
+          "name" : "InnerCoral",
+          "opacity" : 0.88
         }
       ],
       "lighting" : "individual",
-      "shadow" : {
-        "kind" : "none",
-        "opacity" : 0
-      },
+      "shadow-specializations" : [
+        {
+          "value" : {
+            "kind" : "layer-color",
+            "opacity" : 0.26
+          }
+        },
+        {
+          "appearance" : "dark",
+          "value" : {
+            "kind" : "neutral",
+            "opacity" : 0.38
+          }
+        },
+        {
+          "appearance" : "tinted",
+          "value" : {
+            "kind" : "neutral",
+            "opacity" : 0.38
+          }
+        }
+      ],
       "specular" : true,
       "translucency" : {
         "enabled" : true,
-        "value" : 0.06
+        "value" : 0.38
+      }
+    },
+    {
+      "blur-material" : 0,
+      "hidden" : false,
+      "layers" : [
+        {
+          "blend-mode-specializations" : [
+            {
+              "value" : "multiply"
+            },
+            {
+              "appearance" : "dark",
+              "value" : "screen"
+            },
+            {
+              "appearance" : "tinted",
+              "value" : "normal"
+            }
+          ],
+          "fill-specializations" : [
+            {
+              "value" : {
+                "automatic-gradient" : "display-p3:0.94559,0.62628,0.39843,1.00000"
+              }
+            },
+            {
+              "appearance" : "dark",
+              "value" : {
+                "automatic-gradient" : "display-p3:0.94697,0.63907,0.41541,1.00000"
+              }
+            }
+          ],
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "MidAmber.svg",
+          "name" : "MidAmber",
+          "opacity" : 0.84
+        }
+      ],
+      "lighting" : "individual",
+      "shadow-specializations" : [
+        {
+          "value" : {
+            "kind" : "layer-color",
+            "opacity" : 0.26
+          }
+        },
+        {
+          "appearance" : "dark",
+          "value" : {
+            "kind" : "neutral",
+            "opacity" : 0.38
+          }
+        },
+        {
+          "appearance" : "tinted",
+          "value" : {
+            "kind" : "neutral",
+            "opacity" : 0.38
+          }
+        }
+      ],
+      "specular" : true,
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.48
+      }
+    },
+    {
+      "blur-material" : 0,
+      "hidden" : false,
+      "layers" : [
+        {
+          "blend-mode-specializations" : [
+            {
+              "value" : "multiply"
+            },
+            {
+              "appearance" : "dark",
+              "value" : "screen"
+            },
+            {
+              "appearance" : "tinted",
+              "value" : "normal"
+            }
+          ],
+          "fill-specializations" : [
+            {
+              "value" : {
+                "automatic-gradient" : "display-p3:0.38892,0.76932,0.59738,1.00000"
+              }
+            },
+            {
+              "appearance" : "dark",
+              "value" : {
+                "automatic-gradient" : "display-p3:0.39326,0.78665,0.61129,1.00000"
+              }
+            }
+          ],
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "MidGreen.svg",
+          "name" : "MidGreen",
+          "opacity" : 0.88
+        }
+      ],
+      "lighting" : "individual",
+      "shadow-specializations" : [
+        {
+          "value" : {
+            "kind" : "layer-color",
+            "opacity" : 0.26
+          }
+        },
+        {
+          "appearance" : "dark",
+          "value" : {
+            "kind" : "neutral",
+            "opacity" : 0.38
+          }
+        },
+        {
+          "appearance" : "tinted",
+          "value" : {
+            "kind" : "neutral",
+            "opacity" : 0.38
+          }
+        }
+      ],
+      "specular" : true,
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.38
+      }
+    },
+    {
+      "blur-material" : 0,
+      "hidden" : false,
+      "layers" : [
+        {
+          "blend-mode-specializations" : [
+            {
+              "value" : "multiply"
+            },
+            {
+              "appearance" : "dark",
+              "value" : "screen"
+            },
+            {
+              "appearance" : "tinted",
+              "value" : "normal"
+            }
+          ],
+          "fill-specializations" : [
+            {
+              "value" : {
+                "automatic-gradient" : "display-p3:0.35326,0.61542,0.93447,1.00000"
+              }
+            },
+            {
+              "appearance" : "dark",
+              "value" : {
+                "automatic-gradient" : "display-p3:0.38620,0.61612,0.95505,1.00000"
+              }
+            }
+          ],
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "OuterBlue.svg",
+          "name" : "OuterBlue",
+          "opacity" : 0.90
+        }
+      ],
+      "lighting" : "individual",
+      "shadow-specializations" : [
+        {
+          "value" : {
+            "kind" : "layer-color",
+            "opacity" : 0.28
+          }
+        },
+        {
+          "appearance" : "dark",
+          "value" : {
+            "kind" : "neutral",
+            "opacity" : 0.38
+          }
+        },
+        {
+          "appearance" : "tinted",
+          "value" : {
+            "kind" : "neutral",
+            "opacity" : 0.38
+          }
+        }
+      ],
+      "specular" : true,
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.36
       }
     }
   ],

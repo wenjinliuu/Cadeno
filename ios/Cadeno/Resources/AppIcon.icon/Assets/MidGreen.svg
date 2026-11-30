@@ -1,0 +1,9 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="mid-green-grad" x1="20%" y1="15%" x2="80%" y2="85%">
+      <stop offset="0%" stop-color="#3DD6A4"/>
+      <stop offset="100%" stop-color="#22B886"/>
+    </linearGradient>
+  </defs>
+  <path id="mid-green" fill="url(#mid-green-grad)" d="M 480.33 210.66 A 303.00 303.00 0 1 0 750.77 698.55 A 37.00 37.00 0 0 0 692.45 652.99 A 229.00 229.00 0 1 1 488.06 284.25 A 37.00 37.00 0 0 0 480.33 210.66 Z"/>
+</svg>

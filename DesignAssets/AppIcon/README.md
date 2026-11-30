@@ -1,18 +1,15 @@
-# 记工时 App Icon 设计源文件
+# App Icon source artwork
 
-当前定稿为“海湾渐变”日历：收窄的蓝色顶栏、两枚等径中空装订孔、4 × 3 日期点与一个蓝色高亮点。所有源素材均为 1024 × 1024 平面 SVG，不预制阴影、高光或玻璃效果。
+最终采用「日律 · Cadeno」三层同心双缺口 C 环 + 内闭环方案（默认正右开口 C · 标准明快配色 · 74px 弧宽 · 68° 缺口 · 102px 环距），拆分为 5 个 1024×1024 独立闭合矢量图层，叠加在系统级 Liquid Glass 底板（`system-light` / `system-dark`）之上：
 
-- `calendar-background.svg`：白色日历底板，铺满整张 1024 画布，不自带圆角——圆角交给系统的图标蒙版。
-- `calendar-header.svg`：`#0879F9 → #2F9BFF` 海湾渐变顶栏，左右和顶边贴齐画布；两枚装订孔使用偶奇填充形成真实透明镂空。
-- `date-dots.svg`：11 枚独立淡灰圆点，每枚圆点保留独立 SVG `id`。
-- `active-day.svg`：当前日期高亮圆点，使用同一海湾渐变。
-- 装订孔与日期点半径均为 44.14，视觉尺寸完全一致。
+- `outer-blue.svg`：外圈天蓝 C 弧（`r=368`，`#52B2FF → #2C8CEB`），构成 Cadeno 的首字母 C 轮廓。
+- `mid-green.svg`：中圈翠绿主 C 弧（`r=266`，`#3DD6A4 → #22B886`）。
+- `mid-amber.svg`：中圈暖橙叠压段（`r=266`，`#FFB36B → #FF8347`），顶端与中绿弧端头形成液态玻璃半透明叠加。
+- `inner-coral.svg`：内圈珊瑚弧（`r=164`，`#FF9B6A → #F97352`）。
+- `inner-violet.svg`：内圈薰衣草紫叠压弧（`r=164`，`#9D7BFF → #C084FC`），两端与内珊瑚弧闭合交叠，呈现清透玻璃叠色效果。
 
-**四个图层必须共用同一套坐标。** 早先的版本把日历画在画布内缩 48 的 928 × 928 圆角矩形里，
-系统蒙版又在整张画布上再切一次圆角，结果图标四周露出一圈白边。现在的版本是把四个图层
-以画布中心 (512, 512) 为原点统一放大 1024 / 928 ≈ 1.1034 倍得到的；以后调整任何一层，
-也要对四层用同一个变换，否则玻璃分层后各层会错位。
+设计约定：
+- 全部采用 1024×1024 画布的精确闭合矢量 `<path>`（与原 74px 圆角描边几何完全一致），不包含圆角蒙版、位图、烘焙阴影或烘焙高光。
+- 液态玻璃折射、镜面边缘高光、叠层透明度及浅色（`multiply`）/ 深色（`screen`）/ 着色（`normal`）/ 透明模式适配统一由 `ios/Cadeno/Resources/AppIcon.icon/icon.json` 与 Apple Icon Composer / Xcode 渲染。
 
-CI 会运行 `ios/Scripts/sync-app-icon.sh`，把四个 SVG 同步到 `AppIcon.icon/Assets/`。材质、深色适配与系统着色由 Apple Icon Composer / Xcode 在编译阶段渲染，SVG 内不烘焙玻璃效果。
-
-有效性以稳定版 Xcode 原生编译为准；`icon-composer-mcp` 只负责快速检查、预览和营销图导出。完整维护流程见 [`../../docs/app-icon-workflow.md`](../../docs/app-icon-workflow.md)。
+`ios/Cadeno/Resources/AppIcon.icon/Assets/` 保存同步后的可编译图层。修改这里只需运行 `bash ios/Scripts/sync-app-icon.sh` 并 push；CI 会先自动同步再交给 Xcode 编译并生成 6 种系统外观预览。完整维护流程见 [`../../docs/app-icon-workflow.md`](../../docs/app-icon-workflow.md)。

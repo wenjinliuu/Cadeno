@@ -1,0 +1,9 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="mid-amber-grad" x1="20%" y1="0%" x2="90%" y2="80%">
+      <stop offset="0%" stop-color="#FFB36B"/>
+      <stop offset="100%" stop-color="#FF8347"/>
+    </linearGradient>
+  </defs>
+  <path id="mid-amber" fill="url(#mid-amber-grad)" d="M 750.77 325.45 A 303.00 303.00 0 0 0 459.38 213.60 A 37.00 37.00 0 0 0 472.23 286.48 A 229.00 229.00 0 0 1 692.45 371.01 A 37.00 37.00 0 0 0 750.77 325.45 Z"/>
+</svg>

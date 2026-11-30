@@ -7,9 +7,12 @@ SOURCE_DIR="$ROOT_DIR/DesignAssets/AppIcon"
 ASSET_DIR="$IOS_DIR/Cadeno/Resources/AppIcon.icon/Assets"
 
 mkdir -p "$ASSET_DIR"
-cp "$SOURCE_DIR/calendar-background.svg" "$ASSET_DIR/CalendarBackground.svg"
-cp "$SOURCE_DIR/calendar-header.svg" "$ASSET_DIR/CalendarHeader.svg"
-cp "$SOURCE_DIR/date-dots.svg" "$ASSET_DIR/DateDots.svg"
-cp "$SOURCE_DIR/active-day.svg" "$ASSET_DIR/ActiveDay.svg"
+rm -f "$ASSET_DIR"/*.svg
 
-echo "Synced four 1024x1024 SVG layers into AppIcon.icon."
+cp "$SOURCE_DIR/outer-blue.svg" "$ASSET_DIR/OuterBlue.svg"
+cp "$SOURCE_DIR/mid-green.svg" "$ASSET_DIR/MidGreen.svg"
+cp "$SOURCE_DIR/mid-amber.svg" "$ASSET_DIR/MidAmber.svg"
+cp "$SOURCE_DIR/inner-coral.svg" "$ASSET_DIR/InnerCoral.svg"
+cp "$SOURCE_DIR/inner-violet.svg" "$ASSET_DIR/InnerViolet.svg"
+
+echo "Synced five 1024x1024 SVG layers into AppIcon.icon."
