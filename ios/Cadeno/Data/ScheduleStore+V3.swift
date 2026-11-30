@@ -1,0 +1,247 @@
+import Foundation
+
+/// ScheduleStore 的 v3 业务操作扩展：乐高模块开关、日历图层、万能追踪器、持久化计时、心情球罐、里程碑与周期扩展。
+extension ScheduleStore {
+
+    // MARK: - 场景预设与模块开关
+
+    func applyScenePreset(_ preset: ScenePreset) {
+        update { doc in
+            doc.enabledModules = preset.defaultModules
+            doc.features.shiftsEnabled = preset.defaultModules.shifts
+            if doc.trackers.isEmpty {
+                doc.trackers = TrackerTemplates.starter(for: preset)
+            }
+            if preset == .student && doc.courseSchedule == nil {
+                doc.courseSchedule = CourseScheduleConfig(semesterStartDate: todayKey)
+            }
+            if preset == .lifestyle && doc.menstrualConfig == nil {
+                doc.menstrualConfig = MenstrualCycleConfig()
+            }
+        }
+    }
+
+    func completeOnboarding(preset: ScenePreset) {
+        applyScenePreset(preset)
+        needsOnboarding = false
+    }
+
+    func updateModules(_ transform: (inout EnabledModules) -> Void) {
+        update { doc in
+            transform(&doc.enabledModules)
+            doc.features.shiftsEnabled = doc.enabledModules.shifts
+            if doc.enabledModules.courses && doc.courseSchedule == nil {
+                doc.courseSchedule = CourseScheduleConfig(semesterStartDate: todayKey)
+            }
+            if doc.enabledModules.menstrual && doc.menstrualConfig == nil {
+                doc.menstrualConfig = MenstrualCycleConfig()
+            }
+        }
+    }
+
+    func updateCalendarLayers(_ transform: (inout CalendarLayers) -> Void) {
+        update { transform(&$0.calendarLayers) }
+    }
+
+    // MARK: - 万能追踪器与流水
+
+    func saveTracker(_ tracker: TrackerDefinition) {
+        update { doc in
+            if let idx = doc.trackers.firstIndex(where: { $0.id == tracker.id }) {
+                doc.trackers[idx] = tracker
+            } else {
+                var next = tracker
+                next.sortOrder = (doc.trackers.map(\.sortOrder).max() ?? -1) + 1
+                doc.trackers.append(next)
+            }
+        }
+    }
+
+    func archiveTracker(id: UUID, archived: Bool = true) {
+        update { doc in
+            if let idx = doc.trackers.firstIndex(where: { $0.id == id }) {
+                doc.trackers[idx].isArchived = archived
+            }
+        }
+    }
+
+    func deleteTracker(id: UUID) {
+        update { doc in
+            doc.trackers.removeAll { $0.id == id }
+            doc.trackerLogs.removeAll { $0.trackerId == id }
+            if doc.activeTimer?.trackerId == id { doc.activeTimer = nil }
+        }
+    }
+
+    func addTrackerLog(_ log: TrackerLog) {
+        update { doc in
+            doc.trackerLogs.append(log)
+            doc.trackerLogs.sort { $0.timestamp > $1.timestamp }
+        }
+    }
+
+    func deleteTrackerLog(id: UUID) {
+        update { $0.trackerLogs.removeAll { $0.id == id } }
+    }
+
+    /// 打卡型追踪器：当日有记录则撤销，否则新增一条完成记录。
+    @discardableResult
+    func toggleCheckTracker(_ tracker: TrackerDefinition, on dateKey: String? = nil) -> Bool {
+        let day = dateKey ?? todayKey
+        let existing = document.trackerLogs.filter { $0.trackerId == tracker.id && $0.dateKey == day }
+        if !existing.isEmpty {
+            update { doc in
+                doc.trackerLogs.removeAll { $0.trackerId == tracker.id && $0.dateKey == day }
+            }
+            return false
+        } else {
+            addTrackerLog(TrackerLog(trackerId: tracker.id, dateKey: day, value: 1))
+            return true
+        }
+    }
+
+    /// 计数或数值型一键快速追加（如喝奶茶 +1、喝水 +250ml）。
+    func quickIncrementTracker(_ tracker: TrackerDefinition,
+                               amount: Double? = nil,
+                               costAmount: Double? = nil,
+                               tags: [String] = [],
+                               note: String? = nil,
+                               on dateKey: String? = nil) {
+        let day = dateKey ?? todayKey
+        let step = amount ?? tracker.stepValue ?? 1
+        addTrackerLog(TrackerLog(trackerId: tracker.id,
+                                 dateKey: day,
+                                 value: step,
+                                 costAmount: costAmount,
+                                 tags: tags,
+                                 note: note))
+    }
+
+    // MARK: - 持久化实时计时（支持正计时 / 倒计时 / 番茄钟，结束自动反写 24h 表盘）
+
+    func startTimer(for trackerId: UUID,
+                    style: TimerStyle = .stopwatch,
+                    targetSeconds: TimeInterval? = nil,
+                    note: String? = nil,
+                    now: Date = Date()) {
+        // 如果已有别的计时器在跑，先结算落盘避免丢失
+        if document.activeTimer != nil {
+            _ = finishActiveTimer(now: now)
+        }
+        update { doc in
+            doc.activeTimer = ActiveTimerSession(trackerId: trackerId,
+                                                 now: now,
+                                                 style: style,
+                                                 targetSeconds: targetSeconds,
+                                                 note: note)
+        }
+    }
+
+    func togglePauseActiveTimer(now: Date = Date()) {
+        update { doc in
+            guard var session = doc.activeTimer else { return }
+            if session.isPaused {
+                session.segmentStart = now
+                session.isPaused = false
+            } else {
+                session.accumulatedSeconds = session.elapsed(at: now)
+                session.isPaused = true
+            }
+            doc.activeTimer = session
+        }
+    }
+
+    /// 结束当前计时器并自动写入一条带起止时间的 `TrackerLog`。不足 10 秒可选择丢弃或至少记 60 秒。
+    @discardableResult
+    func finishActiveTimer(tags: [String] = [], note: String? = nil, now: Date = Date()) -> TrackerLog? {
+        guard let session = document.activeTimer else { return nil }
+        let elapsed = max(60, session.elapsed(at: now))
+        let log = TrackerLog(
+            trackerId: session.trackerId,
+            dateKey: ScheduleCalendar.key(session.originStart),
+            timestamp: now,
+            startTime: session.originStart,
+            endTime: now,
+            value: elapsed,
+            tags: tags,
+            note: note ?? session.note
+        )
+        update { doc in
+            doc.activeTimer = nil
+            doc.trackerLogs.insert(log, at: 0)
+        }
+        return log
+    }
+
+    func discardActiveTimer() {
+        update { $0.activeTimer = nil }
+    }
+
+    // MARK: - 心情玻璃球与人生里程碑
+
+    func addMoodMoment(_ moment: MoodMoment) {
+        update { doc in
+            doc.moodMoments.insert(moment, at: 0)
+        }
+    }
+
+    func deleteMoodMoment(id: UUID) {
+        update { $0.moodMoments.removeAll { $0.id == id } }
+    }
+
+    func saveMilestone(_ milestone: LifeMilestone) {
+        update { doc in
+            if let idx = doc.milestones.firstIndex(where: { $0.id == milestone.id }) {
+                doc.milestones[idx] = milestone
+            } else {
+                doc.milestones.append(milestone)
+                doc.milestones.sort { $0.dateKey > $1.dateKey }
+            }
+        }
+    }
+
+    func deleteMilestone(id: UUID) {
+        update { $0.milestones.removeAll { $0.id == id } }
+    }
+
+    // MARK: - 周期扩展（课表 / 生理期 / 周期耗材账单）
+
+    func updateCourseSchedule(_ transform: (inout CourseScheduleConfig) -> Void) {
+        update { doc in
+            var config = doc.courseSchedule ?? CourseScheduleConfig(semesterStartDate: todayKey)
+            transform(&config)
+            doc.courseSchedule = config
+        }
+    }
+
+    func updateMenstrualConfig(_ transform: (inout MenstrualCycleConfig) -> Void) {
+        update { doc in
+            var config = doc.menstrualConfig ?? MenstrualCycleConfig()
+            transform(&config)
+            config.periodStartDates = Array(Set(config.periodStartDates)).sorted()
+            doc.menstrualConfig = config
+        }
+    }
+
+    func saveRecurringBill(_ item: RecurringCycleItem) {
+        update { doc in
+            if let idx = doc.recurringBills.firstIndex(where: { $0.id == item.id }) {
+                doc.recurringBills[idx] = item
+            } else {
+                doc.recurringBills.append(item)
+            }
+        }
+    }
+
+    func markRecurringBillCompleted(id: UUID, on dateKey: String? = nil) {
+        let day = dateKey ?? todayKey
+        update { doc in
+            guard let idx = doc.recurringBills.firstIndex(where: { $0.id == id }) else { return }
+            doc.recurringBills[idx].lastCompletedDate = day
+        }
+    }
+
+    func deleteRecurringBill(id: UUID) {
+        update { $0.recurringBills.removeAll { $0.id == id } }
+    }
+}

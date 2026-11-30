@@ -526,7 +526,10 @@ final class ScheduleStore {
     // MARK: - 功能与提醒
 
     func setShiftsEnabled(_ enabled: Bool) {
-        update { $0.features.shiftsEnabled = enabled }
+        update {
+            $0.features.shiftsEnabled = enabled
+            $0.enabledModules.shifts = enabled
+        }
     }
 
     func updateReminders(_ transform: (inout ReminderSettings) -> Void) {

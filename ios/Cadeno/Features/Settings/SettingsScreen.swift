@@ -2,9 +2,12 @@ import SwiftUI
 
 /// 设置页：班次与标签、工时制度、日历显示、基本工时修正、备份与关于。
 struct SettingsScreen: View {
+    var showsDismiss: Bool = false
+
     @Environment(ScheduleStore.self) private var store
     @Environment(AppPreferences.self) private var preferences
     @Environment(\.showToast) private var showToast
+    @Environment(\.dismiss) private var dismiss
 
     @State private var shiftPendingDeletion: ShiftDefinition?
     @State private var editingShift: ShiftDefinition?
@@ -13,11 +16,12 @@ struct SettingsScreen: View {
     @State private var isCreatingTag = false
 
     private var document: ScheduleDocument { store.document }
-    private var shiftsEnabled: Bool { document.features.shiftsEnabled }
+    private var shiftsEnabled: Bool { document.enabledModules.shifts }
 
     var body: some View {
         NavigationStack {
             Form {
+                cadenoHubSection
                 featureSection
                 if shiftsEnabled {
                     workSection
@@ -59,7 +63,15 @@ struct SettingsScreen: View {
                 }
             }
             .pageBackground()
-            .navigationTitle("设置")
+            .navigationTitle("设置与模块")
+            .toolbar {
+                if showsDismiss {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("完成") { dismiss() }
+                            .fontWeight(.semibold)
+                    }
+                }
+            }
             .sheet(item: $editingShift) { shift in
                 ShiftEditorView(shift: shift)
             }
@@ -88,6 +100,45 @@ struct SettingsScreen: View {
         }
     }
 
+
+    // MARK: - 模块商店与周期引擎
+
+    private var cadenoHubSection: some View {
+        Section("日律模块与周期") {
+            NavigationLink {
+                ModuleStoreView()
+            } label: {
+                HStack {
+                    Label("模块商店与预设", systemImage: "square.grid.2x2.fill")
+                    Spacer()
+                    Text(document.enabledModules.scenePreset.title)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if document.enabledModules.courses {
+                NavigationLink {
+                    CourseScheduleView()
+                } label: {
+                    Label("单双周课程表", systemImage: "graduationcap.fill")
+                }
+            }
+            if document.enabledModules.menstrual {
+                NavigationLink {
+                    MenstrualTrackerView()
+                } label: {
+                    Label("生理期与隐私设置", systemImage: "heart.circle.fill")
+                }
+            }
+            if document.enabledModules.recurringBills {
+                NavigationLink {
+                    RecurringBillsView()
+                } label: {
+                    Label("周期耗材与账单", systemImage: "arrow.clockwise.circle.fill")
+                }
+            }
+        }
+    }
 
     // MARK: - 功能
 

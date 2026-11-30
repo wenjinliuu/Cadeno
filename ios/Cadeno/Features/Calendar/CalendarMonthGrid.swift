@@ -35,13 +35,42 @@ struct CalendarMonthGrid: View, Equatable {
     private var layout: CellLayout { CellLayout(document: document) }
     private var cellHeight: CGFloat { DayCellMetrics.height(for: layout) }
 
-    /// 这个月的记录按日期建一次索引。`document.record(on:)` 是整表线性查找，
-    /// 一个月三十格就要把全部记录扫三十遍。
+    /// 这个月的记录按日期建一次索引。
     private var monthRecords: [String: DayRecord] {
         let prefix = ScheduleCalendar.monthKey(year: year, month: month)
         var map: [String: DayRecord] = [:]
         for record in document.records where record.monthKey == prefix {
             map[record.date] = record
+        }
+        return map
+    }
+
+    /// 当月每天出现过的追踪器微图标索引（仅限启用且开启月历格展示的追踪器）。
+    private var monthTrackerIcons: [String: [TrackerDefinition]] {
+        guard document.enabledModules.trackers, document.calendarLayers.showTrackers else { return [:] }
+        let prefix = ScheduleCalendar.monthKey(year: year, month: month)
+        let allowed = Dictionary(uniqueKeysWithValues: document.activeTrackers
+            .filter(\.showInCalendarCell)
+            .map { ($0.id, $0) })
+        guard !allowed.isEmpty else { return [:] }
+        var idsByDay: [String: Set<UUID>] = [:]
+        for log in document.trackerLogs where log.dateKey.hasPrefix(prefix) {
+            if allowed[log.trackerId] != nil {
+                idsByDay[log.dateKey, default: []].insert(log.trackerId)
+            }
+        }
+        return idsByDay.mapValues { ids in
+            ids.compactMap { allowed[$0] }.sorted { $0.sortOrder < $1.sortOrder }
+        }
+    }
+
+    /// 当月每天最新一颗心情球。
+    private var monthMoods: [String: MoodLevel] {
+        guard document.enabledModules.moodJar, document.calendarLayers.showMood else { return [:] }
+        let prefix = ScheduleCalendar.monthKey(year: year, month: month)
+        var map: [String: MoodLevel] = [:]
+        for moment in document.moodMoments where moment.dateKey.hasPrefix(prefix) {
+            if map[moment.dateKey] == nil { map[moment.dateKey] = moment.mood }
         }
         return map
     }
@@ -58,6 +87,8 @@ struct CalendarMonthGrid: View, Equatable {
 
     var body: some View {
         let records = monthRecords
+        let trackerIcons = monthTrackerIcons
+        let moods = monthMoods
         let layout = layout
         VStack(spacing: 10) {
             HStack(spacing: DayCellMetrics.columnSpacing) {
@@ -69,8 +100,7 @@ struct CalendarMonthGrid: View, Equatable {
                 }
             }
 
-            // 一个月最多 42 格，直接排出来。原来用 `LazyVGrid`，放在横向分页里等于
-            // 懒加载套懒加载，每翻进一页都要多走一轮测量，得不偿失。
+            // 一个月最多 42 格，直接排出来。
             let blanks = ScheduleCalendar.leadingBlanks(year: year, month: month)
             let days = ScheduleCalendar.daysInMonth(year: year, month: month)
             let occurrences = monthOccurrences(blanks: blanks, days: days)
@@ -81,7 +111,7 @@ struct CalendarMonthGrid: View, Equatable {
                         ForEach(0..<7, id: \.self) { column in
                             let day = row * 7 + column - blanks + 1
                             if day >= 1 && day <= days {
-                                cell(day: day, records: records, layout: layout)
+                                cell(day: day, records: records, trackerIcons: trackerIcons, moods: moods, layout: layout)
                             } else {
                                 Color.clear
                                     .frame(maxWidth: .infinity)
@@ -111,9 +141,21 @@ struct CalendarMonthGrid: View, Equatable {
         }
     }
 
-    private func cell(day: Int, records: [String: DayRecord], layout: CellLayout) -> some View {
+    private func cell(day: Int,
+                      records: [String: DayRecord],
+                      trackerIcons: [String: [TrackerDefinition]],
+                      moods: [String: MoodLevel],
+                      layout: CellLayout) -> some View {
         let key = ScheduleCalendar.key(year: year, month: month, day: day)
         let display = document.display
+        let menstrualStatus: MenstrualEngine.DayStatus? = (document.enabledModules.menstrual && document.calendarLayers.showMenstrual)
+            ? MenstrualEngine.status(on: key, config: document.menstrualConfig)
+            : nil
+        let hasCourse = document.enabledModules.courses && document.calendarLayers.showCourses
+            && !CourseScheduleEngine.courses(on: key, config: document.courseSchedule).isEmpty
+        let hasBill = document.enabledModules.recurringBills && document.calendarLayers.showBills
+            && document.recurringBills.contains { RecurringCycleEngine.isDue($0, on: key) }
+
         return DayCell(day: day,
                        key: key,
                        record: records[key],
@@ -122,6 +164,11 @@ struct CalendarMonthGrid: View, Equatable {
                        lunarText: display.showLunar ? LunarCalendar.text(for: key) : nil,
                        festival: display.showLunar || display.showHolidays ? Festivals.festival(on: key) : nil,
                        adjustment: display.showHolidays ? holidays.adjustment(on: key) : nil,
+                       trackerIcons: trackerIcons[key] ?? [],
+                       mood: moods[key],
+                       menstrualStatus: menstrualStatus,
+                       hasCourse: hasCourse,
+                       hasBill: hasBill,
                        batchMode: batchMode,
                        isSelected: selectedDates.contains(key),
                        isFocused: !batchMode && key == selectedDay,
@@ -162,18 +209,26 @@ struct CalendarMonthGrid: View, Equatable {
     }
 }
 
-/// 格子里要排哪几行。显示设置和「排班功能」开关一起决定，关掉的行整行收起，下面的往上补。
+/// 格子里要排哪几行。显示设置、模块开关与顶部图层开关共同决定。
 struct CellLayout: Hashable {
     var lunar: Bool
     var shiftRow: Bool
     var timeRow: Bool
+    var panoramaRow: Bool
     var eventSlots: Int
 
     init(document: ScheduleDocument) {
         let display = document.display
+        let modules = document.enabledModules
+        let layers = document.calendarLayers
         lunar = display.showLunar
-        shiftRow = document.features.shiftsEnabled
+        shiftRow = modules.shifts && layers.showShifts
         timeRow = shiftRow && display.showShiftTime
+        panoramaRow = (modules.trackers && layers.showTrackers)
+            || (modules.moodJar && layers.showMood)
+            || (modules.menstrual && layers.showMenstrual)
+            || (modules.courses && layers.showCourses)
+            || (modules.recurringBills && layers.showBills)
         eventSlots = min(3, max(0, display.eventSlots))
     }
 }
@@ -239,6 +294,7 @@ enum DayCellMetrics {
     static let dateRow: CGFloat = 22
     static let markRow: CGFloat = 13
     static let timeRow: CGFloat = 11
+    static let panoramaRow: CGFloat = 11
     /// 日期下面的农历 / 节日那一行，和日期之间只隔 1pt，读起来是一组。
     static let lunarRow: CGFloat = 10
     static let lunarGap: CGFloat = 1
@@ -263,6 +319,7 @@ enum DayCellMetrics {
         if layout.lunar { top += lunarGap + lunarRow }
         if layout.shiftRow { top += spacing + markRow }
         if layout.timeRow { top += spacing + timeRow }
+        if layout.panoramaRow { top += spacing + panoramaRow }
         return top + spacing
     }
 
@@ -285,6 +342,11 @@ private struct DayCell: View {
     let lunarText: String?
     let festival: Festival?
     let adjustment: DayAdjustment?
+    let trackerIcons: [TrackerDefinition]
+    let mood: MoodLevel?
+    let menstrualStatus: MenstrualEngine.DayStatus?
+    let hasCourse: Bool
+    let hasBill: Bool
     let batchMode: Bool
     let isSelected: Bool
     /// 单选选中的那一天：外面一圈蓝环。
@@ -371,6 +433,7 @@ private struct DayCell: View {
             }
             if layout.shiftRow { markRow }
             if layout.timeRow { timeRow }
+            if layout.panoramaRow { panoramaMicroRow }
         }
         .padding(.top, DayCellMetrics.paddingTop)
         // 只留 3pt。两位数日期在 22pt 字号下约 24pt 宽，在 46pt 的格子里居中后
@@ -468,6 +531,45 @@ private struct DayCell: View {
         } else {
             Color.clear.frame(height: DayCellMetrics.timeRow)
         }
+    }
+
+    /// 全景微图标行：追踪器小图标 + 心情微色点 + 生理期极简隐私淡标 + 课程/账单指示点。
+    private var panoramaMicroRow: some View {
+        HStack(spacing: 2.5) {
+            ForEach(trackerIcons.prefix(3)) { tracker in
+                Image(systemName: tracker.iconName)
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(Color(hexString: tracker.colorHex))
+            }
+            if let mood {
+                Circle()
+                    .fill(Color(hexString: mood.colorHex))
+                    .frame(width: 5.5, height: 5.5)
+            }
+            if let status = menstrualStatus, status.phase == .loggedPeriod || status.phase == .predictedPeriod {
+                if status.phase == .loggedPeriod {
+                    Circle()
+                        .fill(Palette.pink.opacity(0.65))
+                        .frame(width: 4.5, height: 4.5)
+                } else {
+                    Circle()
+                        .strokeBorder(Palette.pink.opacity(0.65), lineWidth: 1)
+                        .frame(width: 4.5, height: 4.5)
+                }
+            }
+            if hasCourse {
+                Circle()
+                    .fill(Color(hexString: AccentHex.indigo).opacity(0.85))
+                    .frame(width: 4, height: 4)
+            }
+            if hasBill {
+                Circle()
+                    .fill(Color(hexString: AccentHex.mint))
+                    .frame(width: 4, height: 4)
+            }
+        }
+        .frame(height: DayCellMetrics.panoramaRow)
+        .accessibilityHidden(true)
     }
 
     // MARK: - 两侧标记列

@@ -7,6 +7,8 @@ import SwiftUI
 /// 左右箭头逐月或逐年度翻，旁边一个「月 / 年」按钮来回切。
 /// 查看的月份和日历页是同一个，两边切了互相跟着走。
 struct StatsScreen: View {
+    var embedded = false
+
     @Environment(ScheduleStore.self) private var store
     @State private var scope: StatsScope = .month
     @State private var isPeriodPickerPresented = false
@@ -17,26 +19,32 @@ struct StatsScreen: View {
         // 基本工时按 `HolidayCalendar.shared` 推算；读一下 store.holidays，
         // 放假安排下载更新后这一页跟着重算。
         let _ = store.holidays
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 14) {
-                    summarySection
-                    if document.work.trackHours {
-                        progressSection
-                        hoursChartSection
-                    }
-                    compositionSection
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 4)
-                .padding(.bottom, 20)
-            }
-            .background(Palette.canvas)
-            .navigationTitle("工时")
-            .navigationBarTitleDisplayMode(.inline)
-            .sheet(isPresented: $isPeriodPickerPresented) { periodPicker }
-            .sensoryFeedback(.selection, trigger: store.focusedMonthKey)
+        if embedded {
+            statsBody
+        } else {
+            NavigationStack { statsBody }
         }
+    }
+
+    private var statsBody: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                summarySection
+                if document.work.trackHours {
+                    progressSection
+                    hoursChartSection
+                }
+                compositionSection
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+            .padding(.bottom, 96)
+        }
+        .background(Palette.canvas)
+        .navigationTitle("工时报表")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $isPeriodPickerPresented) { periodPicker }
+        .sensoryFeedback(.selection, trigger: store.focusedMonthKey)
     }
 
     // MARK: - 范围

@@ -1,13 +1,9 @@
 import XCTest
 
-/// 关键流程：只守最核心的几条路径，每条都要在真实界面上点一遍。
-/// 用 `--demo-data` 启动：App 加载示例班表，改动只在内存里，不读写用户数据。
-///
-/// 无障碍审计也在这里：流程走到哪一页，就在那一页跑一遍 `performAccessibilityAudit`，
-/// 不为每个页面单独启动 App。失败信息以 “Accessibility audit” 开头，中央 CI 据此归为无障碍问题。
+/// 关键流程：守住 4+1 主架构（今日 / 日历 / 积攒 / 洞察 + 悬浮快捷胶囊）的核心路径与无障碍审计。
+/// 用 `--demo-data` 启动：App 加载完整示例节律数据，改动只在内存里，不读写用户数据。
 final class KeyFlowTests: XCTestCase {
 
-    /// 目前审计的问题类型。对比度、动态字号、文字截断还有大量存量问题，清完后再加进来。
     private static let auditTypes: XCUIAccessibilityAuditType = [
         .hitRegion, .sufficientElementDescription, .elementDetection, .trait,
     ]
@@ -21,23 +17,24 @@ final class KeyFlowTests: XCTestCase {
         app.launch()
     }
 
-    /// 四个主页面都能打开，每个页面各审计一遍。
+    /// 四个主页面都能打开，每个页面各跑一遍无障碍审计。
     func testEveryMainTabOpens() {
-        auditAccessibility(of: "日历")
-        for tab in ["事项", "工时", "设置", "日历"] {
+        auditAccessibility(of: "今日")
+        for tab in ["日历", "积攒", "洞察", "今日"] {
             let button = app.tabBars.buttons[tab]
             XCTAssertTrue(button.waitForExistence(timeout: 10), "找不到标签：\(tab)")
             button.tap()
             XCTAssertTrue(button.isSelected, "点了「\(tab)」没有切过去")
-            if tab != "日历" { auditAccessibility(of: tab) }
+            if tab != "今日" { auditAccessibility(of: tab) }
         }
     }
 
     /// 月历左右滑动切月，再一键回到今天。
     func testMonthSwitcherMovesAndReturnsToToday() {
+        openTab("日历")
         let title = monthTitle()
         let start = title.label
-        // 取当月 15 号所在行横向拖：不能用 todayCell()，月底落在第 6 行时切到 5 行月份会滑出月历区域。
+        // 取当月 15 号所在行横向拖：无论前后月是 5 行还是 6 行，都落在翻页器内。
         let row = midMonthCell().frame.midY
 
         swipeMonth(title, from: 0.85, to: 0.15, atY: row)
@@ -53,14 +50,14 @@ final class KeyFlowTests: XCTestCase {
 
     /// 点今天打开编辑器，改成请假，格子跟着变。
     func testEditingTodayChangesItsShift() {
+        openTab("日历")
         tapButton("回到今天")
         let cell = todayCell()
         cell.tap()
 
         let leave = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "请假")).firstMatch
         XCTAssertTrue(leave.waitForExistence(timeout: 10), "编辑器里没有「请假」")
-        // 当天编辑默认以 0.78 半高打开，顶部会露出背后被模态遮罩隐藏的日历文字；
-        // iOS 27.2 的 elementDetection OCR 会把背景文字误报为无元素文本。先展开到全高再审计编辑页本身。
+        // 当天编辑默认 0.78 半高，先拉到全高避免背景被遮罩隐藏的日历文字触发 OCR 误报。
         expandSheetToLarge()
         auditAccessibility(of: "当天编辑")
         leave.tap()
@@ -69,10 +66,11 @@ final class KeyFlowTests: XCTestCase {
         XCTAssertTrue(waitFor(todayCell()) { $0.label.contains("请假") }, "保存后今天没有显示请假")
     }
 
-    /// 在事项页新建一条日程，保存后出现在列表里。
-    func testCreatingAnEventInAgenda() {
-        app.tabBars.buttons["事项"].tap()
-        tapButton("新建日程")
+    /// 通过全局悬浮快捷胶囊新建一条日程并投一颗心情球。
+    func testQuickActionPillCreatesEventAndDropsMoodOrb() {
+        // 1. 悬浮胶囊新建日程
+        tapButton("打开快捷记录胶囊")
+        tapButton("快捷日程")
 
         let title = app.textFields["标题"]
         XCTAssertTrue(title.waitForExistence(timeout: 10), "新建日程没有标题输入框")
@@ -81,21 +79,31 @@ final class KeyFlowTests: XCTestCase {
         title.typeText("CI 验收会")
         tapButton("保存")
 
-        let created = app.buttons["编辑「CI 验收会」"]
-        XCTAssertTrue(created.waitForExistence(timeout: 10), "保存后列表里没有这条日程")
+        let created = app.staticTexts["CI 验收会"].firstMatch
+        XCTAssertTrue(created.waitForExistence(timeout: 10), "保存后今日页没有出现这条日程")
+
+        // 2. 悬浮胶囊投一颗心情球
+        tapButton("打开快捷记录胶囊")
+        tapButton("快捷心情")
+        let dropButton = app.buttons["投入玻璃球罐"].firstMatch
+        XCTAssertTrue(dropButton.waitForExistence(timeout: 10), "找不到「投入玻璃球罐」按钮")
+        dropButton.tap()
+        XCTAssertTrue(dropButton.waitForNonExistence(timeout: 10), "投入心情球后抽屉没有收起")
     }
 
     // MARK: - 工具
 
-    /// 在当前页面跑一遍无障碍审计。每个问题单独记一条失败，写明页面和元素，方便直接定位。
-    /// runner 慢时审计偶尔超时（“Audit failed to complete in time”），这时重跑一次；再超时才算失败。
+    private func openTab(_ name: String) {
+        let button = app.tabBars.buttons[name]
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "找不到标签：\(name)")
+        button.tap()
+    }
+
     private func auditAccessibility(of page: String) {
-        // 一页的问题全部列出来再继续流程；审计完恢复“失败即停”
         let stopOnFailure = !continueAfterFailure
         continueAfterFailure = true
         defer { continueAfterFailure = !stopOnFailure }
         for attempt in 1...2 {
-            // 先收集，审计完成后再报：超时重跑时不会把同一个问题记两遍
             var issues: [String] = []
             do {
                 try app.performAccessibilityAudit(for: Self.auditTypes) { issue in
@@ -126,7 +134,6 @@ final class KeyFlowTests: XCTestCase {
         button.tap()
     }
 
-    /// 按屏幕宽度的比例横向拖一下；等月份标题变了再返回，下一次滑动不会落在切换动画里。
     private func swipeMonth(_ title: XCUIElement, from startX: CGFloat, to endX: CGFloat, atY y: CGFloat) {
         let before = title.label
         let window = app.windows.firstMatch
@@ -137,14 +144,12 @@ final class KeyFlowTests: XCTestCase {
         _ = waitFor(title) { $0.label != before }
     }
 
-    /// 月份标题的朗读文字是「2026年9月」这样的格式。
     private func monthTitle() -> XCUIElement {
         let title = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "^\\d{4}年\\d{1,2}月$")).firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 10), "找不到月份标题")
         return title
     }
 
-    /// 当月 15 号格子：永远在第 2 或第 3 行，无论前后月是 5 行还是 6 行都在翻页器高度之内。
     private func midMonthCell() -> XCUIElement {
         let todayId = todayCell().identifier
         let midId = String(todayId.dropLast(2)) + "15"
@@ -153,7 +158,6 @@ final class KeyFlowTests: XCTestCase {
         return cell
     }
 
-    /// 把支持 `.large` detent 的半高抽屉拉到全高（从顶部「完成」按钮所在导航栏居中位置上拉）。
     private func expandSheetToLarge() {
         let done = app.buttons["完成"].firstMatch
         guard done.waitForExistence(timeout: 5) else { return }
@@ -166,7 +170,6 @@ final class KeyFlowTests: XCTestCase {
         _ = waitFor(done) { $0.frame.midY < startY - 40 }
     }
 
-    /// 月历会保留相邻月份的离屏格子，按「今天」这个朗读文字找，不按位置取。
     private func todayCell() -> XCUIElement {
         let cell = app.buttons
             .matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "day-", "今天"))

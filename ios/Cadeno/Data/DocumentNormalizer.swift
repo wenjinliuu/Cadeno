@@ -10,8 +10,11 @@ enum DocumentNormalizer {
     static func document(fromBackup raw: Any) -> ScheduleDocument {
         guard let object = raw as? [String: Any] else { return .makeDefault() }
         if let payload = object["data"] { return document(from: payload) }
-        // 没包外层的新格式数据本体也带 records，先按版本号认，别被当成 v1 老数据
-        if (object["dataVersion"] as? Int) == ScheduleDocument.version { return document(from: object) }
+        // 没包外层的新格式数据本体（v2 或 v3）也带 records，先按版本号认，别被当成 v1 老数据
+        if let ver = object["dataVersion"] as? Int,
+           ver == ScheduleDocument.version || ver == ScheduleDocument.legacyV2Version {
+            return document(from: object)
+        }
         if object["settings"] != nil || object["records"] != nil {
             return migrateLegacy(settings: object["settings"], records: object["records"])
         }
@@ -20,7 +23,8 @@ enum DocumentNormalizer {
 
     static func document(from raw: Any) -> ScheduleDocument {
         guard let object = raw as? [String: Any] else { return .makeDefault() }
-        guard (object["dataVersion"] as? Int) == ScheduleDocument.version,
+        guard let ver = object["dataVersion"] as? Int,
+              ver == ScheduleDocument.version || ver == ScheduleDocument.legacyV2Version,
               let rawShifts = object["shifts"] as? [Any]
         else {
             return migrateLegacy(settings: object["settings"], records: object["records"])
@@ -67,6 +71,31 @@ enum DocumentNormalizer {
             .filter { DayNumber.of($0.date) != nil }
         document.reminders = decoded(ReminderSettings.self, from: object["reminders"]) ?? ReminderSettings()
         document.features = decoded(FeatureSettings.self, from: object["features"]) ?? FeatureSettings()
+
+        // v3 扩展字段：存在则还原，老版本（v2）缺失时自动用平滑默认值无感升级。
+        if let modules = decoded(EnabledModules.self, from: object["enabledModules"]) {
+            document.enabledModules = modules
+            document.features.shiftsEnabled = modules.shifts
+        } else {
+            document.enabledModules = EnabledModules(shifts: document.features.shiftsEnabled)
+        }
+        document.calendarLayers = decoded(CalendarLayers.self, from: object["calendarLayers"]) ?? CalendarLayers()
+        document.courseSchedule = decoded(CourseScheduleConfig.self, from: object["courseSchedule"])
+        document.menstrualConfig = decoded(MenstrualCycleConfig.self, from: object["menstrualConfig"])
+        document.recurringBills = decoded([RecurringCycleItem].self, from: object["recurringBills"]) ?? []
+        if object["trackers"] != nil {
+            document.trackers = decoded([TrackerDefinition].self, from: object["trackers"]) ?? []
+        } else {
+            document.trackers = TrackerTemplates.starter(for: document.enabledModules.scenePreset)
+        }
+        document.trackerLogs = (decoded([TrackerLog].self, from: object["trackerLogs"]) ?? [])
+            .filter { DayNumber.of($0.dateKey) != nil }
+        document.activeTimer = decoded(ActiveTimerSession.self, from: object["activeTimer"])
+        document.moodMoments = (decoded([MoodMoment].self, from: object["moodMoments"]) ?? [])
+            .filter { DayNumber.of($0.dateKey) != nil }
+        document.milestones = (decoded([LifeMilestone].self, from: object["milestones"]) ?? [])
+            .filter { DayNumber.of($0.dateKey) != nil }
+        document.dataVersion = ScheduleDocument.version
         return document
     }
 

@@ -10,6 +10,8 @@ import SwiftUI
 /// 打开 App 时今天已经是选中的，所以点今天一下就直接进编辑。
 /// 左右翻月不会改选中的日子，下面的面板一直是用户最后点的那一天。
 struct CalendarScreen: View {
+    var onOpenSettings: () -> Void = {}
+
     @Environment(ScheduleStore.self) private var store
 
     @State private var selectedDate: String = ScheduleCalendar.todayKey
@@ -30,12 +32,20 @@ struct CalendarScreen: View {
     private let batchAnimation = Animation.spring(response: 0.42, dampingFraction: 0.84)
 
     private var document: ScheduleDocument { store.document }
-    private var shiftsEnabled: Bool { document.features.shiftsEnabled }
+    private var shiftsEnabled: Bool { document.enabledModules.shifts }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 14) {
+                VStack(spacing: 12) {
+                    layerToggleBar
+                        .padding(.horizontal, 14)
+
+                    if document.enabledModules.countdowns {
+                        pinnedCountdownBar
+                            .padding(.horizontal, 14)
+                    }
+
                     VStack(spacing: 0) {
                         MonthPager(focusedIndex: store.focusedIndex,
                                    batchMode: batchMode,
@@ -51,15 +61,19 @@ struct CalendarScreen: View {
                                  onOpenEvents: { sheet = .day(selectedDate, .events) },
                                  onEditEvent: { sheet = .event(.edit($0)) },
                                  onNewEvent: { sheet = .event(.new(on: selectedDate, reminders: document.reminders)) },
-                                 onTimeline: { sheet = .timeline(selectedDate) })
-                        CountdownSection { countdown in
-                            sheet = .countdown(countdown)
+                                 onTimeline: { sheet = .timeline(selectedDate) },
+                                 onDropMood: { sheet = .mood(selectedDate) },
+                                 onLogTracker: { sheet = .logTracker($0, selectedDate) })
+                        if document.enabledModules.countdowns {
+                            CountdownSection { countdown in
+                                sheet = .countdown(countdown)
+                            }
                         }
                     }
                     .padding(.horizontal, 16)
                 }
                 .padding(.top, 2)
-                .padding(.bottom, 24)
+                .padding(.bottom, 96)
             }
             // 和「工时」「设置」同一种顶栏：系统导航栏 + 系统玻璃按钮 + 系统滚动边缘效果。
             // 多选行动条挂在导航栏下（safeAreaBar），算顶栏的一部分。
@@ -77,6 +91,10 @@ struct CalendarScreen: View {
                     DayTimelineSheet(startDate: date)
                 case let .countdown(countdown):
                     CountdownEditorSheet(original: countdown, today: store.todayKey)
+                case let .mood(date):
+                    QuickMoodSheet(dateKey: date)
+                case let .logTracker(tracker, date):
+                    QuickLogTrackerSheet(tracker: tracker, dateKey: date)
                 case .jump:
                     DateJumpSheet(initial: selectedDate) { date in jump(to: date) }
                 }
@@ -165,6 +183,107 @@ struct CalendarScreen: View {
                 TodayBadge(day: Int(store.todayKey.suffix(2)) ?? 1)
             }
             .accessibilityLabel("回到今天")
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button(action: onOpenSettings) {
+                Image(systemName: "gearshape")
+                    .foregroundStyle(.primary)
+            }
+            .accessibilityLabel("设置与模块商店")
+        }
+    }
+
+    // MARK: - 顶部多图层开关与置顶倒数日条
+
+    private var layerToggleBar: some View {
+        let modules = document.enabledModules
+        let layers = document.calendarLayers
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                if modules.shifts {
+                    layerChip("排班", symbol: "arrow.triangle.2.circlepath", active: layers.showShifts, tint: Palette.blue) {
+                        store.updateCalendarLayers { $0.showShifts.toggle() }
+                    }
+                }
+                if modules.trackers {
+                    layerChip("追踪", symbol: "bolt.fill", active: layers.showTrackers, tint: Palette.green) {
+                        store.updateCalendarLayers { $0.showTrackers.toggle() }
+                    }
+                }
+                if modules.moodJar {
+                    layerChip("心情", symbol: "sparkles", active: layers.showMood, tint: Palette.orange) {
+                        store.updateCalendarLayers { $0.showMood.toggle() }
+                    }
+                }
+                if modules.courses {
+                    layerChip("课表", symbol: "graduationcap.fill", active: layers.showCourses, tint: Palette.purple) {
+                        store.updateCalendarLayers { $0.showCourses.toggle() }
+                    }
+                }
+                if modules.menstrual {
+                    layerChip("节律", symbol: "circle.fill", active: layers.showMenstrual, tint: Palette.pink) {
+                        store.updateCalendarLayers { $0.showMenstrual.toggle() }
+                    }
+                }
+                if modules.recurringBills {
+                    layerChip("耗材", symbol: "arrow.clockwise", active: layers.showBills, tint: Palette.cyan) {
+                        store.updateCalendarLayers { $0.showBills.toggle() }
+                    }
+                }
+            }
+        }
+    }
+
+    private func layerChip(_ title: String, symbol: String, active: Bool, tint: Color, action: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation(.snappy(duration: 0.22)) { action() }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: symbol)
+                    .font(.system(size: 10, weight: .bold))
+                Text(title)
+                    .font(.caption2.weight(.semibold))
+            }
+            .foregroundStyle(active ? .white : .secondary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(active ? tint : Palette.card, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(title)图层，\(active ? "已开启" : "已隐藏")")
+    }
+
+    @ViewBuilder
+    private var pinnedCountdownBar: some View {
+        let pinned = CountdownMath.sorted(document.countdowns.filter(\.pinned), today: store.todayKey).prefix(2)
+        if !pinned.isEmpty {
+            HStack(spacing: 8) {
+                ForEach(Array(pinned), id: \.0.id) { cd, status in
+                    let tone = Tone.event(cd.color)
+                    Button {
+                        sheet = .countdown(cd)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: cd.symbol ?? "hourglass")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(tone.solid)
+                            Text(cd.title)
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            Spacer(minLength: 2)
+                            Text(status.isToday ? "今天" : "\(status.caption)\(status.days)天")
+                                .font(.caption2.weight(.bold).monospacedDigit())
+                                .foregroundStyle(tone.ink)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .frame(maxWidth: .infinity)
+                        .background(tone.fill.opacity(0.65), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
     }
 
@@ -299,6 +418,8 @@ enum CalendarSheet: Identifiable {
     case event(EventEditorTarget)
     case timeline(String)
     case countdown(Countdown?)
+    case mood(String)
+    case logTracker(TrackerDefinition, String)
     case jump
 
     var id: String {
@@ -307,12 +428,14 @@ enum CalendarSheet: Identifiable {
         case let .event(target): "event-\(target.id)"
         case let .timeline(date): "timeline-\(date)"
         case let .countdown(countdown): "countdown-\(countdown?.id ?? "new")"
+        case let .mood(date): "mood-\(date)"
+        case let .logTracker(tracker, date): "tracker-\(tracker.id.uuidString)-\(date)"
         case .jump: "jump"
         }
     }
 }
 
-/// 选中那一天的面板：节日 / 休班、日期与农历、当天班次、当天日程。
+/// 选中那一天的全景抽屉卡片：班次、课表、生理期、耗材、日程、追踪流水与心情小事。
 private struct DayPanel: View {
     let date: String
     let onEditShift: () -> Void
@@ -320,6 +443,8 @@ private struct DayPanel: View {
     let onEditEvent: (EventOccurrence) -> Void
     let onNewEvent: () -> Void
     let onTimeline: () -> Void
+    let onDropMood: () -> Void
+    let onLogTracker: (TrackerDefinition) -> Void
 
     @Environment(ScheduleStore.self) private var store
     @Environment(\.showToast) private var showToast
@@ -355,9 +480,12 @@ private struct DayPanel: View {
                 .accessibilityLabel("时间轴")
             }
 
-            if document.features.shiftsEnabled {
+            if document.enabledModules.shifts {
                 shiftRow(document)
             }
+
+            // 当日追踪流水 + 心情小事全景行
+            dayPanoramaExtras(document)
 
             if occurrences.isEmpty {
                 Text("这天还没有日程")
@@ -406,18 +534,124 @@ private struct DayPanel: View {
                 }
             }
 
-            Button(action: onNewEvent) {
-                Label("新建日程", systemImage: "plus")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 40)
-                    .background(Palette.inset, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            HStack(spacing: 8) {
+                Button(action: onNewEvent) {
+                    Label("新建日程", systemImage: "plus")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 40)
+                        .background(Palette.inset, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
+
+                if document.enabledModules.moodJar {
+                    Button(action: onDropMood) {
+                        Label("记心情", systemImage: "sparkles")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Palette.orange)
+                            .padding(.horizontal, 14)
+                            .frame(height: 40)
+                            .background(Palette.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
             }
-            .buttonStyle(.plain)
         }
         .card(cornerRadius: 22, padding: 14)
         .animation(.snappy(duration: 0.25), value: date)
+    }
+
+    @ViewBuilder
+    private func dayPanoramaExtras(_ document: ScheduleDocument) -> some View {
+        let dayLogs = document.enabledModules.trackers
+            ? document.trackerLogs.filter { $0.dateKey == date }
+            : []
+        let dayMoods = document.enabledModules.moodJar
+            ? document.moodMoments.filter { $0.dateKey == date }
+            : []
+        let courses = document.enabledModules.courses
+            ? CourseScheduleEngine.courses(on: date, config: document.courseSchedule)
+            : []
+        let menstrual = document.enabledModules.menstrual
+            ? MenstrualEngine.status(on: date, config: document.menstrualConfig)
+            : nil
+
+        if !courses.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(courses) { course in
+                    HStack(spacing: 8) {
+                        Circle().fill(Color(hexString: course.colorHex)).frame(width: 7, height: 7)
+                        Text(course.name).font(.caption.weight(.semibold))
+                        Spacer()
+                        Text("\(course.startTime)–\(course.endTime)")
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Palette.inset, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+            }
+        }
+
+        if let menstrual, menstrual.phase == .loggedPeriod || menstrual.phase == .predictedPeriod {
+            let privacy = document.menstrualConfig?.privacyMode ?? true
+            HStack(spacing: 6) {
+                Circle().fill(Palette.pink.opacity(0.7)).frame(width: 7, height: 7)
+                Text(privacy ? menstrual.phase.privacyLabel : menstrual.phase.label)
+                    .font(.caption.weight(.medium))
+                Spacer()
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Palette.inset, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+
+        if !dayLogs.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(dayLogs) { log in
+                        if let tracker = document.tracker(log.trackerId) {
+                            HStack(spacing: 5) {
+                                Image(systemName: tracker.iconName)
+                                    .font(.caption2.weight(.bold))
+                                    .foregroundStyle(Color(hexString: tracker.colorHex))
+                                Text("\(tracker.name) \(TrackerEngine.formattedValue(log.value, for: tracker))")
+                                    .font(.caption2.weight(.semibold))
+                                if let cost = log.costAmount, cost > 0 {
+                                    Text(String(format: "¥%.0f", cost))
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 5)
+                            .background(Palette.inset, in: Capsule())
+                            .onTapGesture { onLogTracker(tracker) }
+                        }
+                    }
+                }
+            }
+        }
+
+        if !dayMoods.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(dayMoods) { m in
+                    HStack(spacing: 8) {
+                        Circle().fill(Color(hexString: m.mood.colorHex)).frame(width: 10, height: 10)
+                        Text(m.mood.label).font(.caption.weight(.semibold))
+                        if !m.note.isEmpty {
+                            Text(m.note).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer()
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Palette.inset, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+            }
+        }
     }
 
     /// 重复日程左滑删掉的只是这一次，单次日程整条删掉。

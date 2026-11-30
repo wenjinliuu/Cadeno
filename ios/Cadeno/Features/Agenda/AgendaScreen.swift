@@ -11,6 +11,8 @@ import SwiftUI
 struct AgendaScreen: View {
     /// 再点一次「事项」标签时加一：回到今天，列表重新定位到今天那一段。
     var resetToken = 0
+    /// 已在外部 NavigationStack 内推入时置 true，避免嵌套导航栈。
+    var embedded = false
 
     @Environment(ScheduleStore.self) private var store
 
@@ -25,39 +27,47 @@ struct AgendaScreen: View {
     private var today: Int { DayNumber.of(store.todayKey) ?? 0 }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                switch mode {
-                case .day:
-                    AgendaDayList(day: $day, onEdit: open)
-                        .id(listID)
-                case .week:
-                    AgendaWeekView(day: $day, onEdit: open)
-                        .id(listID)
-                }
+        if embedded {
+            agendaBody
+        } else {
+            NavigationStack { agendaBody }
+        }
+    }
+
+    private var agendaBody: some View {
+        Group {
+            switch mode {
+            case .day:
+                AgendaDayList(day: $day, onEdit: open)
+                    .id(listID)
+            case .week:
+                AgendaWeekView(day: $day, onEdit: open)
+                    .id(listID)
             }
-            // 顶栏和「工时」「设置」一样用系统导航栏：同一种玻璃按钮、同一种滚动边缘效果。
-            // 下面那一排日期挂在导航栏下（safeAreaBar），算顶栏的一部分，内容从它们底下一起滑过去。
-            .safeAreaBar(edge: .top, spacing: 0) { dateStrip }
-            .background(Palette.canvas)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { toolbarContent }
-            .overlay(alignment: .bottomTrailing) { addButton }
-            .sheet(item: $editorTarget) { target in
-                EventEditorSheet(target: target)
+        }
+        // 顶栏和「工时」「设置」一样用系统导航栏：同一种玻璃按钮、同一种滚动边缘效果。
+        // 下面那一排日期挂在导航栏下（safeAreaBar），算顶栏的一部分，内容从它们底下一起滑过去。
+        .safeAreaBar(edge: .top, spacing: 0) { dateStrip }
+        .background(Palette.canvas)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { toolbarContent }
+        .overlay(alignment: .bottomTrailing) {
+            if !embedded { addButton }
+        }
+        .sheet(item: $editorTarget) { target in
+            EventEditorSheet(target: target)
+        }
+        .onChange(of: resetToken) { _, _ in
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                day = today
+                listID += 1
             }
-            .onChange(of: resetToken) { _, _ in
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    day = today
-                    listID += 1
-                }
-                // 系统的「点标签回到顶部」动画要是晚一拍落到新列表上，再定位一次今天（不带动画，
-                // 带动画要把中间一整年的日子都排一遍，会卡）
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
-                    if day != today { day = today }
-                }
+            // 系统的「点标签回到顶部」动画要是晚一拍落到新列表上，再定位一次今天（不带动画，
+            // 带动画要把中间一整年的日子都排一遍，会卡）
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                if day != today { day = today }
             }
         }
     }
