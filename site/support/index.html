@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>技术支持｜日律 · Cadeno</title>
+  <meta name="description" content="日律（Cadeno）技术支持：常见问题、老版本备份迁移与联系方式。">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --fg: #1d1d1f;
+      --muted: #6e6e73;
+      --accent: #0071e3;
+      --border: rgba(0, 0, 0, 0.08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0c0d10;
+        --card: #16181d;
+        --fg: #f5f5f7;
+        --muted: #a1a1a6;
+        --accent: #2997ff;
+        --border: rgba(255, 255, 255, 0.12);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.75;
+      padding: 32px 16px;
+    }
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 36px 28px;
+    }
+    h1 { margin: 0 0 6px; font-size: 26px; }
+    .meta { margin: 0 0 24px; color: var(--muted); font-size: 14px; }
+    h2 { margin: 28px 0 12px; font-size: 18px; }
+    p { font-size: 15px; }
+    details {
+      border-top: 1px solid var(--border);
+      padding: 12px 0;
+    }
+    details:last-of-type { border-bottom: 1px solid var(--border); }
+    summary { cursor: pointer; font-weight: 600; font-size: 15px; }
+    details p { margin: 8px 0 0; color: var(--muted); }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>日律（Cadeno）技术支持</h1>
+    <p class="meta">使用说明、常见问题与联系方式</p>
+
+    <h2>联系我们</h2>
+    <p>
+      邮件是唯一的支持渠道，通常 1 至 3 个工作日内回复：
+      <a href="mailto:wenjinliuu@outlook.com">wenjinliuu@outlook.com</a>
+    </p>
+    <p>
+      为了方便定位问题，建议附上设备型号、iOS 版本、应用版本号（在「设置 → 关于」里查看），
+      以及问题的截图或复现步骤。
+    </p>
+
+    <h2>常见问题</h2>
+    <details open>
+      <summary>如何从旧版「省心日历」或「循环班表」迁移数据？</summary>
+      <p>
+        在旧版应用的「设置 → 备份与恢复」中导出 JSON 备份文件（或直接使用 iCloud 云盘里旧文件夹中的 JSON 备份），
+        然后在「日律」的「设置 → 备份与恢复 → 从文件导入」选择该文件即可无损恢复全部班次、循环与历史记录。
+      </p>
+    </details>
+    <details>
+      <summary>怎么快速排好一整段时间的班？</summary>
+      <p>
+        点日历页右上角的「循环排班」，选择一个常用模板（如 4白2休4夜2休、做二休二、三班倒）或自定义循环，
+        设好生效日即可。生效日之前的记录不变，之后按循环自动生成，往后翻年份也会自动延续。
+      </p>
+    </details>
+    <details>
+      <summary>某一天要临时换班，或者一天上两种班？</summary>
+      <p>
+        点日历上那一天，在弹出的面板里换「主要班次」。一天有两种班时，点「添加次要班次」再选一个，
+        日历格子上会并排显示两枚色标。单独改某一天不会打断后面的循环。
+      </p>
+    </details>
+    <details>
+      <summary>右上角的「休」「班」是怎么来的？</summary>
+      <p>
+        来自国务院每年公布的放假与调休安排（数据整理自开源项目 holiday-cn）。应用联网时会自动更新，
+        下一年的安排通常在年底前后公布。每月基本工时也按这份安排推算；尚未公布安排的年份按法定节假日推算。
+      </p>
+    </details>
+    <details>
+      <summary>基本工时和公司考勤对不上？</summary>
+      <p>
+        在「设置 → 每月基本工时」里可以逐月手动修正，修正后以你填的数为准。应用里的工时与加班为个人预估，
+        最终以公司考勤记录和适用制度为准。
+      </p>
+    </details>
+    <details>
+      <summary>数据存在哪里？iCloud 备份提示用不了怎么办？</summary>
+      <p>
+        所有记录默认只保存在你的手机上，没有账号，也不会上传到我们的服务器。在「设置 → 备份与恢复」可开启
+        备份到 iCloud 云盘。若提示拿不到 iCloud，请到系统「设置 → Apple 账户 → iCloud → iCloud 云盘」确认已打开并允许「日律」使用；
+        iCloud 暂时不可用时，备份会自动先存在手机本机，不会丢。
+      </p>
+    </details>
+
+    <h2>相关链接</h2>
+    <p><a href="../privacy/">隐私政策</a> · <a href="../">返回首页</a></p>
+  </main>
+</body>
+</html>

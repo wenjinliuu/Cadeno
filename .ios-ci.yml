@@ -1,0 +1,31 @@
+# ios-ci-workflows 的配置，说明见 https://github.com/wenjinliuu/ios-ci-workflows/blob/main/docs/config.md
+workdir: ios
+project: Cadeno.xcodeproj
+scheme: Cadeno
+bundle_id: com.wenjinliu.cadeno
+display_name: 日律
+sync_command: bash Scripts/sync-app-icon.sh
+generate_command: xcodegen generate && python3 Scripts/sync-test-plans.py
+icon_path: Cadeno/Resources/AppIcon.icon
+
+# 用 6.9 英寸的 Pro Max：UI 测试截出来的图是 1320×2868，正好是 App Store 要求的尺寸。
+toolchain:
+  xcode: '27.2'
+  simulator: iPhone 18 Pro Max
+  ios: '27.2'
+
+build_test:
+  # 快线与慢线：PR 和分支跑 Fast，合并到 main 只跑 UI 测试，发版复用两者的结果
+  fast_test_plan: Fast
+  full_test_plan: Full
+  ui_test_target: CadenoUITests
+  accessibility_audit: fail
+  commit_recorded_snapshots: true
+
+testflight:
+  entitlement_mode: icloud-verified
+  entitlements_path: Cadeno/Resources/Cadeno.entitlements
+  icloud_container: iCloud.com.wenjinliu.cadeno
+  artifact_prefix: cadeno-
+  inspect_icloud: true
+  acceptance_issue: true

@@ -1,0 +1,42 @@
+{
+  "configurations": [
+    {
+      "id": "9B2E4D6F-1A3C-4E5B-8D7F-0C2A4E6B8D90",
+      "name": "Default",
+      "options": {}
+    }
+  ],
+  "defaultOptions": {
+    "systemAttachmentLifetime": "deleteOnSuccess",
+    "userAttachmentLifetime": "deleteOnSuccess",
+    "targetForVariableExpansion": {
+      "containerPath": "container:Cadeno.xcodeproj",
+      "identifier": "",
+      "name": "Cadeno"
+    }
+  },
+  "testTargets": [
+    {
+      "target": {
+        "containerPath": "container:Cadeno.xcodeproj",
+        "identifier": "",
+        "name": "CadenoTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Cadeno.xcodeproj",
+        "identifier": "",
+        "name": "CadenoSnapshotTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:Cadeno.xcodeproj",
+        "identifier": "",
+        "name": "CadenoUITests"
+      }
+    }
+  ],
+  "version": 1
+}

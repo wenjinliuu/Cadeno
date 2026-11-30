@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>日律 · Cadeno</title>
+  <meta name="description" content="日律 · Cadeno：模块化个人生活节律、循环排班、工时核算与日常记录 iOS 应用。">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --fg: #1d1d1f;
+      --muted: #6e6e73;
+      --accent: #0071e3;
+      --border: rgba(0, 0, 0, 0.08);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0c0d10;
+        --card: #16181d;
+        --fg: #f5f5f7;
+        --muted: #a1a1a6;
+        --accent: #2997ff;
+        --border: rgba(255, 255, 255, 0.12);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.65;
+      padding: 40px 20px;
+    }
+    main {
+      max-width: 680px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 36px 28px;
+    }
+    h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: -0.02em; }
+    .subtitle { margin: 0 0 24px; color: var(--muted); font-size: 16px; }
+    p { margin: 0 0 16px; font-size: 15px; }
+    .links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+    .btn {
+      display: inline-block;
+      padding: 10px 18px;
+      border-radius: 999px;
+      text-decoration: none;
+      font-size: 15px;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      color: var(--fg);
+    }
+    .btn-primary { background: var(--accent); color: #fff; border-color: transparent; }
+    footer { margin-top: 28px; font-size: 13px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>日律 · Cadeno</h1>
+    <p class="subtitle">模块化个人生活节律、排班工时与日常可视化记录（iOS 原生应用）</p>
+    <p>
+      「日律」面向不按星期作息的倒班人群与注重生活节律的用户：以循环排班与工时核算为底座，
+      结合日程提醒、倒数日与离线优先的数据保护，全部个人记录仅保存在你自己的设备与 iCloud 云盘中。
+    </p>
+    <div class="links">
+      <a class="btn btn-primary" href="./support/">技术支持与常见问题</a>
+      <a class="btn" href="./privacy/">隐私政策</a>
+    </div>
+    <footer>© 2026 Wenjin Liu · 联系方式：<a href="mailto:wenjinliuu@outlook.com" style="color: inherit;">wenjinliuu@outlook.com</a></footer>
+  </main>
+</body>
+</html>

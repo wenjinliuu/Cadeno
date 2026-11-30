@@ -1,0 +1,24 @@
+.env*
+.DS_Store
+__pycache__/
+*.pyc
+
+# Xcode / XcodeGen
+build/
+DerivedData/
+*.xcodeproj
+*.xcworkspace
+xcuserdata/
+*.xcuserstate
+ios/Cadeno/Resources/Info.plist
+*.ipa
+*.dSYM.zip
+ExportOptions.plist
+AuthKey_*.p8
+*.mobileprovision
+*.p12
+
+# CloudBase / Holiday pipeline build outputs
+holidays/v1/manifest.json
+cloudbase/holiday-api/holidays/
+cloudbase/holiday-api/node_modules/

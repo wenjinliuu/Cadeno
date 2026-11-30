@@ -1,0 +1,25 @@
+name: App Icon
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'DesignAssets/AppIcon/**'
+      - '!DesignAssets/AppIcon/previews/**'
+      - 'ios/Cadeno/Resources/AppIcon.icon/**'
+      - 'ios/project.yml'
+      - 'ios/Scripts/sync-app-icon.sh'
+      - '.ios-ci.yml'
+      - '.github/workflows/app-icon.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-icon-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  icon:
+    uses: wenjinliuu/ios-ci-workflows/.github/workflows/app-icon.yml@fc4ec9eb16621b1001d0a3a12c58370d79f64f33
