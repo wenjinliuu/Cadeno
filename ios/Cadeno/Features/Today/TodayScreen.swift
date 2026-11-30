@@ -391,9 +391,12 @@ struct TodayScreen: View {
                                         cornerRadius: 12) {
                             HStack(spacing: 8) {
                                 EventRow(occurrence: occ, day: today, showsDoneMark: false)
+                                    .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
                                     .contentShape(Rectangle())
                                     .onTapGesture { sheet = .event(.edit(occ)) }
+                                    .accessibilityElement(children: .combine)
                                     .accessibilityAddTraits(.isButton)
+                                    .accessibilityAction { sheet = .event(.edit(occ)) }
                                 Button {
                                     withAnimation(.snappy(duration: 0.25)) {
                                         store.toggleCompletion(eventId: occ.event.id, on: occ.startKey)

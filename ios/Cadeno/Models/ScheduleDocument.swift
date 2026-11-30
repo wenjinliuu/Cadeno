@@ -23,11 +23,23 @@ struct ScheduleDocument: Codable, Hashable, Sendable {
     var events: [CalendarEvent] = []
     var countdowns: [Countdown] = []
     var reminders = ReminderSettings()
-    var features = FeatureSettings()
+    var features = FeatureSettings() {
+        didSet {
+            if enabledModules.shifts != features.shiftsEnabled {
+                enabledModules.shifts = features.shiftsEnabled
+            }
+        }
+    }
 
     // MARK: - v3 扩展字段
 
-    var enabledModules = EnabledModules()
+    var enabledModules = EnabledModules() {
+        didSet {
+            if features.shiftsEnabled != enabledModules.shifts {
+                features.shiftsEnabled = enabledModules.shifts
+            }
+        }
+    }
     var calendarLayers = CalendarLayers()
     var courseSchedule: CourseScheduleConfig?
     var menstrualConfig: MenstrualCycleConfig?
