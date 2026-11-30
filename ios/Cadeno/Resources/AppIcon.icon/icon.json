@@ -46,6 +46,39 @@
           "image-name" : "InnerViolet.svg",
           "name" : "InnerViolet",
           "opacity" : 0.84
+        },
+        {
+          "blend-mode-specializations" : [
+            {
+              "value" : "multiply"
+            },
+            {
+              "appearance" : "dark",
+              "value" : "screen"
+            },
+            {
+              "appearance" : "tinted",
+              "value" : "normal"
+            }
+          ],
+          "fill-specializations" : [
+            {
+              "value" : {
+                "automatic-gradient" : "display-p3:0.94559,0.62628,0.39843,1.00000"
+              }
+            },
+            {
+              "appearance" : "dark",
+              "value" : {
+                "automatic-gradient" : "display-p3:0.94697,0.63907,0.41541,1.00000"
+              }
+            }
+          ],
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "MidAmber.svg",
+          "name" : "MidAmber",
+          "opacity" : 0.84
         }
       ],
       "lighting" : "individual",
@@ -142,73 +175,6 @@
       "translucency" : {
         "enabled" : true,
         "value" : 0.38
-      }
-    },
-    {
-      "blur-material" : 0,
-      "hidden" : false,
-      "layers" : [
-        {
-          "blend-mode-specializations" : [
-            {
-              "value" : "multiply"
-            },
-            {
-              "appearance" : "dark",
-              "value" : "screen"
-            },
-            {
-              "appearance" : "tinted",
-              "value" : "normal"
-            }
-          ],
-          "fill-specializations" : [
-            {
-              "value" : {
-                "automatic-gradient" : "display-p3:0.94559,0.62628,0.39843,1.00000"
-              }
-            },
-            {
-              "appearance" : "dark",
-              "value" : {
-                "automatic-gradient" : "display-p3:0.94697,0.63907,0.41541,1.00000"
-              }
-            }
-          ],
-          "glass" : true,
-          "hidden" : false,
-          "image-name" : "MidAmber.svg",
-          "name" : "MidAmber",
-          "opacity" : 0.84
-        }
-      ],
-      "lighting" : "individual",
-      "shadow-specializations" : [
-        {
-          "value" : {
-            "kind" : "layer-color",
-            "opacity" : 0.26
-          }
-        },
-        {
-          "appearance" : "dark",
-          "value" : {
-            "kind" : "neutral",
-            "opacity" : 0.38
-          }
-        },
-        {
-          "appearance" : "tinted",
-          "value" : {
-            "kind" : "neutral",
-            "opacity" : 0.38
-          }
-        }
-      ],
-      "specular" : true,
-      "translucency" : {
-        "enabled" : true,
-        "value" : 0.48
       }
     },
     {
