@@ -284,9 +284,9 @@ struct AccumulateScreen: View {
 
     private func scopeTitle(for scope: JarFilterScope) -> String {
         switch scope {
-        case .combined: "综合玻璃罐"
-        case .moodOnly: "心情笑脸罐"
-        case .habitsOnly: "习惯总罐"
+        case .combined: return "综合玻璃罐"
+        case .moodOnly: return "心情笑脸罐"
+        case .habitsOnly: return "习惯总罐"
         case let .tracker(id):
             if let t = document.tracker(id) { return "\(t.name)罐" }
             return "主题罐"
@@ -295,9 +295,9 @@ struct AccumulateScreen: View {
 
     private func scopeEmptyHint(for scope: JarFilterScope) -> String {
         switch scope {
-        case .combined: "投一颗心情笑脸球或完成一次习惯打卡，\n看它们落进你的透明玻璃罐"
-        case .moodOnly: "投下这个阶段的第一颗笑脸心情球，\n记录此刻情绪色彩"
-        case .habitsOnly: "每一次打卡、运动、专注或喝奶茶，\n都会化作一颗彩球落进玻璃罐"
+        case .combined: return "投一颗心情笑脸球或完成一次习惯打卡，\n看它们落进你的透明玻璃罐"
+        case .moodOnly: return "投下这个阶段的第一颗笑脸心情球，\n记录此刻情绪色彩"
+        case .habitsOnly: return "每一次打卡、运动、专注或喝奶茶，\n都会化作一颗彩球落进玻璃罐"
         case let .tracker(id):
             let name = document.tracker(id)?.name ?? "习惯"
             return "每一次「\(name)」都会化作一颗彩球\n装进专属玻璃罐"
@@ -306,9 +306,9 @@ struct AccumulateScreen: View {
 
     private func scopeAccent(for scope: JarFilterScope) -> Color {
         switch scope {
-        case .combined: Palette.brandViolet
-        case .moodOnly: Palette.orange
-        case .habitsOnly: Palette.brandGreen
+        case .combined: return Palette.brandViolet
+        case .moodOnly: return Palette.orange
+        case .habitsOnly: return Palette.brandGreen
         case let .tracker(id):
             if let t = document.tracker(id) { return Color(hexString: t.colorHex) }
             return Palette.brandBlue
