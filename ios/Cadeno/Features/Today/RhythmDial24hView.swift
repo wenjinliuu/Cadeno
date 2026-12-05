@@ -445,8 +445,8 @@ struct RhythmDial24hView: View {
         case arc(arc: DialArc, mode: DialDragMode)
     }
 
-    // 304pt 大表盘核心几何：三层同心胶囊轨道 + 中央净空读数区
-    private let dialSize: CGFloat = 304
+    // 316pt 大表盘核心几何：三层同心胶囊轨道 + 中央净空读数区 + 宽松报时刻度边距
+    private let dialSize: CGFloat = 316
     private var center: CGPoint { CGPoint(x: dialSize / 2, y: dialSize / 2) }
     private let outerRadius: CGFloat = 115
     private let middleRadius: CGFloat = 92
@@ -701,22 +701,24 @@ struct RhythmDial24hView: View {
                     .buttonStyle(PressableIcon())
                     .accessibilityLabel("倒数日 \(cd.title)，\(status.isToday ? "就是今天" : "还有 \(status.days) 天")")
                 } else {
-                    Button(action: onAdjustTimeline) {
+                    Button {
+                        onCreateEventAt(RhythmDialMath.snap(exactMinute(from: Date()) + 30, step: 30))
+                    } label: {
                         HStack(spacing: 5) {
-                            Image(systemName: "slider.horizontal.3")
+                            Image(systemName: "plus.circle.fill")
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(Palette.brandViolet)
-                            Text("时间轴")
+                                .foregroundStyle(Palette.brandCoral)
+                            Text("记日程")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(.primary)
                         }
                         .padding(.horizontal, 12)
                         .frame(minHeight: 36)
-                        .glassPill(tint: Palette.brandViolet, interactive: true)
+                        .glassPill(tint: Palette.brandCoral, interactive: true)
                         .contentShape(Rectangle().inset(by: -4))
                     }
                     .buttonStyle(PressableIcon())
-                    .accessibilityLabel("打开全天时间轴")
+                    .accessibilityLabel("快捷新建今日日程")
                 }
             }
         }
@@ -763,10 +765,10 @@ struct RhythmDial24hView: View {
                 )
 
                 if major {
-                    let labelR = outerRadius + 29
+                    let labelR = outerRadius + 32
                     let pt = CGPoint(x: c.x + cos(angle) * labelR, y: c.y + sin(angle) * labelR)
                     let text = Text(String(format: "%02d", hour))
-                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
                         .foregroundStyle(.secondary)
                     context.draw(text, at: pt, anchor: .center)
                 }
@@ -859,7 +861,7 @@ struct RhythmDial24hView: View {
         }
     }
 
-    // MARK: - 紫色清透玻璃指针（贯穿三层胶囊轨道，支持实时微转与手指旋转）
+    // MARK: - 紫色清透玻璃指针（精确 10–12pt 纤细玻璃针贯穿三层彩色轨道，支持实时微转与手指旋转）
 
     private func purpleGlassPointer(at minute: Double, isScrubbing: Bool) -> some View {
         let degrees = (minute / 1440.0) * 360.0
@@ -867,53 +869,64 @@ struct RhythmDial24hView: View {
         let innerEdge = innerRadius - 14
         let outerEdge = outerRadius + 16
         let bladeLength = outerEdge - innerEdge
+        let bladeWidth: CGFloat = isScrubbing ? 12 : 10
         let midOffset = -(innerEdge + bladeLength / 2)
 
         return ZStack {
-            // 清透紫色玻璃针体
+            // 外层 40pt 隐形手指抓取区，内层严格锁定 10–12pt 清透紫玻璃细针几何，避免系统玻璃最小半径膨胀成圆盘
             ZStack {
                 Capsule()
                     .fill(
                         LinearGradient(
                             colors: [
-                                Color(hexString: "#B388FF").opacity(isScrubbing ? 0.78 : 0.62),
-                                Palette.brandViolet.opacity(isScrubbing ? 0.72 : 0.56),
-                                Color(hexString: "#6D28D9").opacity(isScrubbing ? 0.78 : 0.62),
+                                Color(hexString: "#B794FF").opacity(isScrubbing ? 0.72 : 0.56),
+                                Palette.brandViolet.opacity(isScrubbing ? 0.66 : 0.48),
+                                Color(hexString: "#6D28D9").opacity(isScrubbing ? 0.74 : 0.58),
                             ],
                             startPoint: .top,
                             endPoint: .bottom
                         )
                     )
-                    .glassNeedle(tint: Palette.brandViolet)
                     .overlay {
                         // 玻璃边缘镜面高光描边
                         Capsule()
                             .strokeBorder(
                                 LinearGradient(
-                                    colors: [.white.opacity(0.88), .white.opacity(0.24), .white.opacity(0.55)],
+                                    colors: [
+                                        .white.opacity(0.92),
+                                        Color(hexString: "#DDD6FE").opacity(0.42),
+                                        .white.opacity(0.68),
+                                    ],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 ),
-                                lineWidth: 1.1
+                                lineWidth: 1.2
                             )
                     }
                     .overlay(alignment: .leading) {
-                        // 玻璃纵脊微光丝
+                        // 玻璃纵脊微光高光丝
                         Capsule()
-                            .fill(.white.opacity(0.45))
+                            .fill(
+                                LinearGradient(
+                                    colors: [.white.opacity(0.75), .white.opacity(0.14)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
                             .frame(width: 2)
                             .padding(.vertical, 6)
-                            .padding(.leading, 2.2)
+                            .padding(.leading, 2)
                     }
-                    .frame(width: isScrubbing ? 12.5 : 10.5, height: bladeLength)
-                    .shadow(color: Palette.brandViolet.opacity(isScrubbing ? 0.45 : 0.28), radius: isScrubbing ? 10 : 6, y: 2)
-
-                // 外端时刻晶珠
-                Circle()
-                    .fill(.white)
-                    .frame(width: isScrubbing ? 9 : 7, height: isScrubbing ? 9 : 7)
-                    .overlay(Circle().strokeBorder(Palette.brandViolet, lineWidth: 2))
-                    .offset(y: -(bladeLength / 2) + 5)
+                    .overlay(alignment: .top) {
+                        // 外端精巧时刻晶珠（准确指向当前刻度）
+                        Circle()
+                            .fill(.white)
+                            .frame(width: isScrubbing ? 8 : 6.5, height: isScrubbing ? 8 : 6.5)
+                            .overlay(Circle().strokeBorder(Palette.brandViolet, lineWidth: 1.8))
+                            .padding(.top, 3)
+                    }
+                    .frame(width: bladeWidth, height: bladeLength)
+                    .shadow(color: Palette.brandViolet.opacity(isScrubbing ? 0.42 : 0.24), radius: isScrubbing ? 8 : 5, y: 2)
             }
             .frame(width: 40, height: bladeLength + 12)
             .contentShape(Rectangle())

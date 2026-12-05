@@ -65,11 +65,6 @@ extension View {
         return glassEffect(.clear, in: outline)
             .mask(outline.strokeBorder(lineWidth: width).opacity(0.68))
     }
-
-    /// 清透玻璃胶囊指针（供 24h 表盘紫色透明指针使用）。
-    func glassNeedle(tint: Color) -> some View {
-        glassEffect(Glass.clear.tint(tint.opacity(0.38)), in: Capsule())
-    }
 }
 
 /// Glass 配置的集中定义。iOS 26 的 Liquid Glass 系统 API 只出现在这个文件里。
