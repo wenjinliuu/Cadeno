@@ -244,4 +244,37 @@ extension ScheduleStore {
     func deleteRecurringBill(id: UUID) {
         update { $0.recurringBills.removeAll { $0.id == id } }
     }
+
+    // MARK: - 24h 表盘直拖编辑时间（日程时间块 / 当天班次时间）
+
+    /// 在 24h 表盘上拖动日程弧段或起止端点时，直接更新该日程的起止时刻（分钟 0...1439）。
+    func updateEventTime(eventId: String, startMinute: Int, endMinute: Int) {
+        let clampedStart = max(0, min(23 * 60 + 45, startMinute))
+        let clampedEnd = max(clampedStart + 15, min(23 * 60 + 59, endMinute))
+        update { doc in
+            guard let idx = doc.events.firstIndex(where: { $0.id == eventId }) else { return }
+            doc.events[idx].isAllDay = false
+            doc.events[idx].startTime = EventClock.text(clampedStart)
+            doc.events[idx].endTime = EventClock.text(clampedEnd)
+        }
+    }
+
+    /// 在 24h 表盘上拖动当天班次弧段时，仅调整这一天的自定义上下班时间并自动重算工时，不破坏后续循环。
+    func updateShiftCustomTime(on dateKey: String, startMinute: Int, endMinute: Int) {
+        let clampedStart = max(0, min(23 * 60 + 45, startMinute))
+        let clampedEnd = max(clampedStart + 15, min(23 * 60 + 59, endMinute))
+        let startStr = EventClock.text(clampedStart)
+        let endStr = EventClock.text(clampedEnd)
+        update { doc in
+            guard var rec = doc.record(on: dateKey),
+                  let shift = doc.shift(rec.shiftId), !shift.isRest else { return }
+            rec.startTime = startStr
+            rec.endTime = endStr
+            let primary = shift.hours(startTime: startStr, endTime: endStr)
+            let secondary = rec.secondaryShiftId.flatMap { doc.shift($0)?.defaultHours } ?? 0
+            rec.hours = min(24, primary + secondary)
+            rec.source = .manual
+            doc.upsert(rec)
+        }
+    }
 }

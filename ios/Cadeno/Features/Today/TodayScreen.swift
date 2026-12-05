@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// Tab 1 · 今日：24 小时节律表盘 + 运行中计时器状态条 + 今日待办与倒数日 + 快捷打卡与心情入口。
+/// Tab 1 · 今日：纯白/纯黑画布上的无边框三层 24 小时节律表盘（带四角微组件与紫色清透玻璃针）
+/// + 运行中计时器状态条 + 今日日程待办 + 快捷习惯打卡与周期提醒。
 struct TodayScreen: View {
-    let onOpenSettings: () -> Void
+    var onOpenSettings: () -> Void = {}
     let onQuickAction: (QuickPillAction) -> Void
+    var onOpenAccumulate: () -> Void = {}
 
     @Environment(ScheduleStore.self) private var store
     @Environment(\.showToast) private var showToast
@@ -18,26 +20,51 @@ struct TodayScreen: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 14) {
+                VStack(spacing: 16) {
                     // 正在运行中的计时器实时横条
                     if let active = document.activeTimer, let tracker = document.tracker(active.trackerId) {
                         runningTimerBar(session: active, tracker: tracker)
                     }
 
-                    // 24 小时圆形节律表盘
-                    RhythmDial24hView(dateKey: today, document: document) {
-                        sheet = .timeline
-                    }
+                    // 核心：无卡片背景的 24 小时三层圆形表盘 + 紫色清透玻璃针 + 四角外围微组件
+                    RhythmDial24hView(
+                        dateKey: today,
+                        document: document,
+                        onAdjustTimeline: { sheet = .timeline },
+                        onCreateEventAt: { minute in
+                            sheet = .event(.new(on: today, startMinute: minute, reminders: document.reminders))
+                        },
+                        onEditEventId: { eventId, occDate in
+                            if let occ = store.occurrences(on: today).first(where: { $0.event.id == eventId && $0.startKey == occDate })
+                                ?? store.occurrences(on: today).first(where: { $0.event.id == eventId }) {
+                                sheet = .event(.edit(occ))
+                            }
+                        },
+                        onToggleEventCompletion: { eventId, occDate in
+                            withAnimation(.snappy(duration: 0.25)) {
+                                store.toggleCompletion(eventId: eventId, on: occDate)
+                            }
+                            showToast("已更新日程完成状态", symbol: "checkmark.circle.fill")
+                        },
+                        onCommitEventTime: { eventId, startMin, endMin in
+                            store.updateEventTime(eventId: eventId, startMinute: startMin, endMinute: endMin)
+                            showToast("已调整时间至 \(EventClock.text(startMin))–\(EventClock.text(endMin))",
+                                      symbol: "clock.badge.checkmark")
+                        },
+                        onCommitShiftTime: { dayKey, startMin, endMin in
+                            store.updateShiftCustomTime(on: dayKey, startMinute: startMin, endMinute: endMin)
+                            showToast("已微调今日班次 \(EventClock.text(startMin))–\(EventClock.text(endMin))",
+                                      symbol: "clock.badge.checkmark")
+                        },
+                        onOpenShiftEditor: { sheet = .dayEditor },
+                        onOpenTimer: { onQuickAction(.timer) },
+                        onOpenHabits: { onQuickAction(.tracker) },
+                        onOpenMood: { onQuickAction(.mood) },
+                        onOpenCountdown: { cd in sheet = .countdown(cd) }
+                    )
+                    .padding(.top, 2)
 
-                    // 置顶 / 临近倒数日条
-                    if modules.countdowns {
-                        countdownStrip
-                    }
-
-                    // 今日节律概览（班次 / 课表 / 周期耗材 / 生理期隐私条）
-                    todayRhythmCard
-
-                    // 今日日程与待办清单
+                    // 今日全天日程 & 定时日程待办清单
                     todayEventsCard
 
                     // 快捷习惯打卡与追踪
@@ -45,14 +72,12 @@ struct TodayScreen: View {
                         quickTrackersCard
                     }
 
-                    // 今日心情小卡片
-                    if modules.moodJar {
-                        todayMoodCard
-                    }
+                    // 课表 / 生理期 / 到期周期耗材（按需出现，不留空卡）
+                    todayExtrasCard
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 4)
-                .padding(.bottom, 96)
+                .padding(.bottom, 108)
             }
             .background(Palette.canvas)
             .navigationBarTitleDisplayMode(.inline)
@@ -74,7 +99,7 @@ struct TodayScreen: View {
         }
     }
 
-    // MARK: - 顶栏
+    // MARK: - 顶栏（设置已迁入底部标签栏，顶栏清爽聚焦今日）
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
@@ -102,11 +127,13 @@ struct TodayScreen: View {
         }
 
         ToolbarItem(placement: .topBarTrailing) {
-            Button(action: onOpenSettings) {
-                Image(systemName: "gearshape")
+            Button {
+                sheet = .event(.new(on: today, reminders: document.reminders))
+            } label: {
+                Image(systemName: "plus")
                     .foregroundStyle(.primary)
             }
-            .accessibilityLabel("设置与模块商店")
+            .accessibilityLabel("新建今日日程")
         }
     }
 
@@ -151,7 +178,7 @@ struct TodayScreen: View {
                     store.togglePauseActiveTimer()
                 } label: {
                     Image(systemName: session.isPaused ? "play.fill" : "pause.fill")
-                        .frame(width: 36, height: 36)
+                        .frame(width: 40, height: 40)
                         .background(tint.opacity(0.14), in: Circle())
                         .foregroundStyle(tint)
                 }
@@ -167,8 +194,8 @@ struct TodayScreen: View {
                     Text("完成")
                         .font(.caption.weight(.bold))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 12)
-                        .frame(height: 36)
+                        .padding(.horizontal, 14)
+                        .frame(height: 40)
                         .background(tint, in: Capsule())
                 }
                 .buttonStyle(.plain)
@@ -180,93 +207,196 @@ struct TodayScreen: View {
         }
     }
 
-    // MARK: - 倒数日条
+    // MARK: - 今日日程与待办
 
-    @ViewBuilder
-    private var countdownStrip: some View {
-        let upcoming = CountdownMath.sorted(document.countdowns, today: today)
-        if !upcoming.isEmpty {
+    private var todayEventsCard: some View {
+        let occurrences = store.occurrences(on: today)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                HStack(spacing: 7) {
+                    Circle()
+                        .fill(Palette.brandCoral)
+                        .frame(width: 8, height: 8)
+                    Text("今日日程与待办")
+                        .font(.headline)
+                }
+                Spacer()
+                Button {
+                    sheet = .event(.new(on: today, reminders: document.reminders))
+                } label: {
+                    Label("新建", systemImage: "plus")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Palette.brandCoral)
+                        .padding(.horizontal, 11)
+                        .frame(minHeight: 32)
+                        .background(Palette.brandCoral.opacity(0.12), in: Capsule())
+                        .contentShape(Rectangle().inset(by: -6))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("新增今日日程")
+            }
+
+            if occurrences.isEmpty {
+                Button {
+                    sheet = .event(.new(on: today, reminders: document.reminders))
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "plus.circle.fill")
+                            .foregroundStyle(Palette.brandCoral)
+                        Text("今日暂无日程，点这里或直接点表盘空白处添加")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(Palette.inset, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            } else {
+                VStack(spacing: 6) {
+                    ForEach(occurrences) { occ in
+                        SwipeActionsRow(id: occ.id, openRow: $openEventRow,
+                                        onEdit: { sheet = .event(.edit(occ)) },
+                                        onDelete: {
+                                            if occ.event.recurrence.isRepeating {
+                                                store.excludeOccurrence(eventId: occ.event.id, on: occ.startKey)
+                                            } else {
+                                                store.deleteEvent(id: occ.event.id)
+                                            }
+                                            showToast("已删除日程", symbol: "trash")
+                                        },
+                                        cornerRadius: 12) {
+                            HStack(spacing: 8) {
+                                EventRow(occurrence: occ, day: today, showsDoneMark: false)
+                                    .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                                    .contentShape(Rectangle())
+                                    .onTapGesture { sheet = .event(.edit(occ)) }
+                                    .accessibilityElement(children: .combine)
+                                    .accessibilityAddTraits(.isButton)
+                                    .accessibilityAction { sheet = .event(.edit(occ)) }
+                                Button {
+                                    withAnimation(.snappy(duration: 0.25)) {
+                                        store.toggleCompletion(eventId: occ.event.id, on: occ.startKey)
+                                    }
+                                } label: {
+                                    Image(systemName: occ.isCompleted ? "checkmark.circle.fill" : "circle")
+                                        .font(.system(size: 22))
+                                        .foregroundStyle(Tone.event(occ.event.color).solid)
+                                        .frame(width: 40, height: 40)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(occ.isCompleted ? "取消完成" : "标记完成")
+                            }
+                            .padding(.leading, 10)
+                            .padding(.trailing, 4)
+                            .padding(.vertical, 4)
+                            .background(Palette.inset, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
+                    }
+                }
+            }
+        }
+        .card(cornerRadius: 22, padding: 14)
+    }
+
+    // MARK: - 今日快捷打卡（中环绿同源）
+
+    private var quickTrackersCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                HStack(spacing: 7) {
+                    Circle()
+                        .fill(Palette.brandGreen)
+                        .frame(width: 8, height: 8)
+                    Text("今日习惯与积攒")
+                        .font(.headline)
+                }
+                Spacer()
+                Button(action: onOpenAccumulate) {
+                    HStack(spacing: 3) {
+                        Text("玻璃罐")
+                        Image(systemName: "chevron.right")
+                            .font(.caption2.weight(.bold))
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Palette.brandGreen)
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: 32)
+                    .background(Palette.brandGreen.opacity(0.12), in: Capsule())
+                    .contentShape(Rectangle().inset(by: -6))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("前往积攒玻璃罐")
+            }
+
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
-                    ForEach(upcoming.prefix(4), id: \.0.id) { cd, status in
-                        let tone = Tone.event(cd.color)
+                    ForEach(document.activeTrackers.prefix(6)) { tracker in
+                        let done = TrackerEngine.isCompleted(for: tracker, on: today, in: document.trackerLogs)
+                        let todayTotal = TrackerEngine.dayTotal(for: tracker, on: today, in: document.trackerLogs)
+                        let tint = Color(hexString: tracker.colorHex)
                         Button {
-                            sheet = .countdown(cd)
+                            handleQuickTrackerTap(tracker)
                         } label: {
-                            HStack(spacing: 8) {
-                                Image(systemName: cd.symbol ?? "hourglass")
-                                    .font(.caption.weight(.bold))
-                                    .foregroundStyle(tone.solid)
-                                Text(cd.title)
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.primary)
-                                Text(status.isToday ? "就是今天" : "\(status.caption) \(status.days) 天")
-                                    .font(.caption.weight(.bold).monospacedDigit())
-                                    .foregroundStyle(tone.ink)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 3)
-                                    .background(tone.fill, in: Capsule())
+                            HStack(spacing: 7) {
+                                Image(systemName: done && tracker.mode == .check ? "checkmark.circle.fill" : tracker.iconName)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(done ? .white : tint)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(tracker.name)
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(done ? .white : .primary)
+                                    Text(todayTotal > 0 ? TrackerEngine.formattedValue(todayTotal, for: tracker) : tracker.mode.label)
+                                        .font(.caption2)
+                                        .foregroundStyle(done ? .white.opacity(0.88) : .secondary)
+                                }
                             }
                             .padding(.horizontal, 12)
-                            .padding(.vertical, 9)
-                            .background(Palette.card, in: Capsule())
+                            .frame(minHeight: 44)
+                            .background(done ? tint : Palette.inset, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
                         .buttonStyle(.plain)
                     }
                 }
             }
         }
+        .card(cornerRadius: 22, padding: 14)
     }
 
-    // MARK: - 今日节律概览（班次 / 课表 / 周期耗材 / 生理期）
+    private func handleQuickTrackerTap(_ tracker: TrackerDefinition) {
+        switch tracker.mode {
+        case .check:
+            let done = store.toggleCheckTracker(tracker)
+            showToast(done ? "\(tracker.name) 已打卡并入罐" : "已取消今日打卡", symbol: tracker.iconName)
+        case .metric:
+            store.quickIncrementTracker(tracker)
+            let step = Int((tracker.stepValue ?? 1).rounded())
+            showToast("\(tracker.name) +\(step)\(tracker.unit ?? "")", symbol: tracker.iconName)
+        case .counter:
+            if tracker.enableCostField || !tracker.presetTags.isEmpty {
+                sheet = .logTracker(tracker)
+            } else {
+                store.quickIncrementTracker(tracker)
+                showToast("\(tracker.name) +1 已入罐", symbol: tracker.iconName)
+            }
+        case .timer:
+            onQuickAction(.timer)
+        }
+    }
+
+    // MARK: - 课程 / 生理期 / 近期到期周期耗材（按需呈现）
 
     @ViewBuilder
-    private var todayRhythmCard: some View {
-        let todayRecord = store.record(on: today)
-        let todayShift = todayRecord.flatMap { $0.planned ? document.shift($0.shiftId) : nil }
+    private var todayExtrasCard: some View {
         let todayCourses = modules.courses ? CourseScheduleEngine.courses(on: today, config: document.courseSchedule) : []
         let dueBills = modules.recurringBills ? document.recurringBills.filter {
             (RecurringCycleEngine.daysRemaining(for: $0, today: today) ?? 999) <= 7
         } : []
         let menstrualStatus = modules.menstrual ? MenstrualEngine.status(on: today, config: document.menstrualConfig) : nil
 
-        if modules.shifts || !todayCourses.isEmpty || !dueBills.isEmpty || menstrualStatus != nil {
+        if !todayCourses.isEmpty || !dueBills.isEmpty || menstrualStatus != nil {
             VStack(alignment: .leading, spacing: 10) {
-                if modules.shifts {
-                    Button { sheet = .dayEditor } label: {
-                        HStack(spacing: 10) {
-                            if let shift = todayShift, let rec = todayRecord {
-                                ShiftOrb(shift: shift, size: 34)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("今日班次 · \(shift.name)")
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(.primary)
-                                    let range = rec.fullRange(for: shift)
-                                    Text(range.isEmpty ? "点这里修改当天班次" : "\(range) · \(HoursFormatter.compact(rec.hours)) 小时")
-                                        .font(.caption)
-                                        .monospacedDigit()
-                                        .foregroundStyle(.secondary)
-                                }
-                            } else {
-                                Image(systemName: "calendar.badge.plus")
-                                    .foregroundStyle(Palette.blue)
-                                    .frame(width: 34, height: 34)
-                                    .background(Palette.blue.opacity(0.12), in: Circle())
-                                Text("今日未排班 · 点这里安排")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                        .padding(10)
-                        .background(Palette.inset, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                }
-
                 if !todayCourses.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("今日课程（\(todayCourses.count) 节）")
@@ -334,7 +464,7 @@ struct TodayScreen: View {
                             }
                             .font(.caption2.weight(.semibold))
                             .buttonStyle(.bordered)
-                            .controlSize(.mini)
+                            .controlSize(.small)
                         }
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
@@ -344,197 +474,6 @@ struct TodayScreen: View {
             }
             .card(cornerRadius: 22, padding: 14)
         }
-    }
-
-    // MARK: - 今日日程与待办
-
-    private var todayEventsCard: some View {
-        let occurrences = store.occurrences(on: today)
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("今日日程与待办")
-                    .font(.headline)
-                Spacer()
-                Button {
-                    sheet = .event(.new(on: today, reminders: document.reminders))
-                } label: {
-                    Label("新建", systemImage: "plus")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Palette.blue)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Palette.blue.opacity(0.12), in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("新建今日日程")
-            }
-
-            if occurrences.isEmpty {
-                Text("今日暂无安排，享受自由节律，或点右上角快速添加。")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.vertical, 10)
-            } else {
-                VStack(spacing: 6) {
-                    ForEach(occurrences) { occ in
-                        SwipeActionsRow(id: occ.id, openRow: $openEventRow,
-                                        onEdit: { sheet = .event(.edit(occ)) },
-                                        onDelete: {
-                                            if occ.event.recurrence.isRepeating {
-                                                store.excludeOccurrence(eventId: occ.event.id, on: occ.startKey)
-                                            } else {
-                                                store.deleteEvent(id: occ.event.id)
-                                            }
-                                            showToast("已删除日程", symbol: "trash")
-                                        },
-                                        cornerRadius: 12) {
-                            HStack(spacing: 8) {
-                                EventRow(occurrence: occ, day: today, showsDoneMark: false)
-                                    .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                                    .contentShape(Rectangle())
-                                    .onTapGesture { sheet = .event(.edit(occ)) }
-                                    .accessibilityElement(children: .combine)
-                                    .accessibilityAddTraits(.isButton)
-                                    .accessibilityAction { sheet = .event(.edit(occ)) }
-                                Button {
-                                    withAnimation(.snappy(duration: 0.25)) {
-                                        store.toggleCompletion(eventId: occ.event.id, on: occ.startKey)
-                                    }
-                                } label: {
-                                    Image(systemName: occ.isCompleted ? "checkmark.circle.fill" : "circle")
-                                        .font(.system(size: 22))
-                                        .foregroundStyle(Tone.event(occ.event.color).solid)
-                                        .frame(width: 34, height: 34)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(occ.isCompleted ? "取消完成" : "标记完成")
-                            }
-                            .padding(.leading, 10)
-                            .padding(.trailing, 4)
-                            .padding(.vertical, 6)
-                            .background(Palette.inset, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        }
-                    }
-                }
-            }
-        }
-        .card(cornerRadius: 22, padding: 14)
-    }
-
-    // MARK: - 今日快捷追踪栏
-
-    private var quickTrackersCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("今日快捷打卡")
-                .font(.headline)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    ForEach(document.activeTrackers.prefix(6)) { tracker in
-                        let done = TrackerEngine.isCompleted(for: tracker, on: today, in: document.trackerLogs)
-                        let todayTotal = TrackerEngine.dayTotal(for: tracker, on: today, in: document.trackerLogs)
-                        let tint = Color(hexString: tracker.colorHex)
-                        Button {
-                            handleQuickTrackerTap(tracker)
-                        } label: {
-                            HStack(spacing: 7) {
-                                Image(systemName: done && tracker.mode == .check ? "checkmark.circle.fill" : tracker.iconName)
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(done ? .white : tint)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(tracker.name)
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(done ? .white : .primary)
-                                    Text(todayTotal > 0 ? TrackerEngine.formattedValue(todayTotal, for: tracker) : tracker.mode.label)
-                                        .font(.caption2)
-                                        .foregroundStyle(done ? .white.opacity(0.88) : .secondary)
-                                }
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 9)
-                            .background(done ? tint : Palette.inset, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-        }
-        .card(cornerRadius: 22, padding: 14)
-    }
-
-    private func handleQuickTrackerTap(_ tracker: TrackerDefinition) {
-        switch tracker.mode {
-        case .check:
-            let done = store.toggleCheckTracker(tracker)
-            showToast(done ? "\(tracker.name) 已打卡" : "已取消今日打卡", symbol: tracker.iconName)
-        case .metric:
-            store.quickIncrementTracker(tracker)
-            let step = Int((tracker.stepValue ?? 1).rounded())
-            showToast("\(tracker.name) +\(step)\(tracker.unit ?? "")", symbol: tracker.iconName)
-        case .counter:
-            if tracker.enableCostField || !tracker.presetTags.isEmpty {
-                sheet = .logTracker(tracker)
-            } else {
-                store.quickIncrementTracker(tracker)
-                showToast("\(tracker.name) +1", symbol: tracker.iconName)
-            }
-        case .timer:
-            onQuickAction(.timer)
-        }
-    }
-
-    // MARK: - 今日心情卡
-
-    private var todayMoodCard: some View {
-        let todayMoods = document.moodMoments.filter { $0.dateKey == today }
-        return Button {
-            onQuickAction(.mood)
-        } label: {
-            HStack(spacing: 12) {
-                if let latest = todayMoods.first {
-                    ZStack {
-                        Circle()
-                            .fill(Color(hexString: latest.mood.colorHex))
-                            .frame(width: 40, height: 40)
-                        Image(systemName: latest.mood.symbol)
-                            .font(.body.weight(.bold))
-                            .foregroundStyle(.white)
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("今日心情 · \(latest.mood.label)")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.primary)
-                        Text(latest.note.isEmpty ? "今天已投入 \(todayMoods.count) 颗心情球，点按再记一刻" : latest.note)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                } else {
-                    ZStack {
-                        Circle()
-                            .fill(Palette.orange.opacity(0.15))
-                            .frame(width: 40, height: 40)
-                        Image(systemName: "sparkles")
-                            .font(.body.weight(.bold))
-                            .foregroundStyle(Palette.orange)
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("给今天投一颗心情球")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.primary)
-                        Text("记录此刻情绪色彩，装进本月玻璃球罐")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                Spacer()
-                Image(systemName: "plus.circle.fill")
-                    .font(.title3)
-                    .foregroundStyle(Palette.orange)
-            }
-            .card(cornerRadius: 22, padding: 14)
-        }
-        .buttonStyle(.plain)
     }
 }
 

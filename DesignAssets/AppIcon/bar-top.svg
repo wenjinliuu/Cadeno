@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="top-bar-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#41B6FF"/>
+      <stop offset="100%" stop-color="#1F94EF"/>
+    </linearGradient>
+  </defs>
+  <rect x="148" y="229" width="416" height="154" rx="77.00" ry="77.00" fill="url(#top-bar-grad)"/>
+</svg>

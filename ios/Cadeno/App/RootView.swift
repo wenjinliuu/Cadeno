@@ -1,13 +1,11 @@
 import SwiftUI
 
-/// 全局 4 + 1 信息架构：今日 / 日历 / 积攒 / 洞察 + 全局悬浮快捷胶囊。
-/// 「设置、班次/课表管理、模块商店与备份」收进右上角统一入口。
+/// 全局 5 标签信息架构：今日 / 日历 / 积攒 / 洞察 / 设置 + 原生液态玻璃悬浮速记胶囊。
 struct RootView: View {
     @Environment(ScheduleStore.self) private var store
 
     @State private var selection: MainTab = .today
     @State private var toast: ToastMessage?
-    @State private var isSettingsPresented = false
     @State private var activeQuickSheet: QuickPillAction?
 
     var body: some View {
@@ -15,31 +13,36 @@ struct RootView: View {
         TabView(selection: $selection) {
             Tab("今日", systemImage: "sun.horizon.fill", value: MainTab.today) {
                 TodayScreen(
-                    onOpenSettings: { isSettingsPresented = true },
-                    onQuickAction: { activeQuickSheet = $0 }
+                    onOpenSettings: { selection = .settings },
+                    onQuickAction: { activeQuickSheet = $0 },
+                    onOpenAccumulate: { selection = .accumulate }
                 )
             }
             Tab("日历", systemImage: "calendar", value: MainTab.calendar) {
-                CalendarScreen(onOpenSettings: { isSettingsPresented = true })
+                CalendarScreen(onOpenSettings: { selection = .settings })
             }
             Tab("积攒", systemImage: "sparkles", value: MainTab.accumulate) {
-                AccumulateScreen(onOpenSettings: { isSettingsPresented = true })
+                AccumulateScreen(onOpenSettings: { selection = .settings })
             }
             Tab("洞察", systemImage: "chart.xyaxis.line", value: MainTab.insights) {
-                InsightsScreen(onOpenSettings: { isSettingsPresented = true })
+                InsightsScreen(onOpenSettings: { selection = .settings })
+            }
+            Tab("设置", systemImage: "gearshape.fill", value: MainTab.settings) {
+                SettingsScreen(showsDismiss: false)
             }
         }
-        // 全局悬浮快捷胶囊（位于底部标签栏右上方）
+        // 全局悬浮液态玻璃速记胶囊（位于底部标签栏右上方；设置页自动隐去不遮挡列表）
         .overlay(alignment: .bottomTrailing) {
-            QuickActionPill { action in
-                activeQuickSheet = action
+            if selection != .settings {
+                QuickActionPill { action in
+                    activeQuickSheet = action
+                }
+                .padding(.trailing, 16)
+                .padding(.bottom, 64)
+                .transition(.scale(scale: 0.9).combined(with: .opacity))
             }
-            .padding(.trailing, 16)
-            .padding(.bottom, 64)
         }
-        .sheet(isPresented: $isSettingsPresented) {
-            SettingsScreen(showsDismiss: true)
-        }
+        .animation(.snappy(duration: 0.24), value: selection == .settings)
         .sheet(item: $activeQuickSheet) { action in
             switch action {
             case .event:
@@ -74,7 +77,7 @@ struct RootView: View {
 }
 
 enum MainTab: Hashable {
-    case today, calendar, accumulate, insights
+    case today, calendar, accumulate, insights, settings
 }
 
 // MARK: - 3 秒冷启动场景预设
@@ -88,7 +91,7 @@ private struct OnboardingSheet: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("欢迎来到日律 · Cadeno")
                         .font(.title2.weight(.bold))
-                    Text("选一个最贴近你的生活节奏，3 秒搭好首页。未开启的模块彻底隐藏，随时可在右上角「模块商店」自由开关。")
+                    Text("选一个最贴近你的生活节奏，3 秒搭好首页。未开启的模块彻底隐藏，随时可在底部「设置 › 模块商店」自由开关。")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -146,6 +149,7 @@ struct ToastBanner: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: message.symbol)
+                .foregroundStyle(Palette.brandViolet)
             Text(message.text).font(.subheadline.weight(.medium))
         }
         .padding(.horizontal, 18)

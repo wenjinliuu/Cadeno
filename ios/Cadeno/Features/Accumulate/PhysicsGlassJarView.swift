@@ -1,315 +1,573 @@
 import CoreMotion
-import SpriteKit
+import Observation
 import SwiftUI
 import UIKit
 
-/// 玻璃球罐里的一颗物理玻璃珠（同时供「心情罐」与「奶茶/健身等主题罐」复用）。
-struct JarMarble: Identifiable, Hashable, Sendable {
-    let id: String
-    let colorHex: String
-    let highlightHex: String
-    let symbol: String
-    let label: String
-}
-
-/// 物理玻璃球罐视图：底层由 SpriteKit 驱动真实重力、弹跳与球体碰撞（真机跟随陀螺仪倾斜晃动），
-/// 上层叠加通透玻璃罐轮廓、高光条与轻点晃动反馈。
+/// 苹果原生清透液态玻璃物理球罐（与 lottery-ios BallJarView 同款工艺）：
+/// - 罐内完全透明，直接透出 App 纯白/纯黑画布；
+/// - 边缘使用 iOS 26 原生 `.glassEffect(.clear)` 清透玻璃环 + 罐口柔和镜面高光；
+/// - 球体采用矢量笑脸（心情）与 3D 图标玻璃球（习惯/追踪），球径随数量动态缩放；
+/// - 轻点波纹弹跳、手指滑入零延迟拨动、点击「摇一摇」底部吹起翻滚、真机支持陀螺仪重力倾斜。
 struct PhysicsGlassJarView: View {
-    let title: String
-    let subtitle: String
-    let marbles: [JarMarble]
+    let jar: CadenoJarData
+    let periodLabel: String
+    let scopeTitle: String
     let emptyHint: String
     let accentColor: Color
     let actionLabel: String
     let onAction: () -> Void
+    var height: CGFloat = 292
 
-    @State private var scene = GlassJarScene()
-    @State private var shakeTick = 0
+    @State private var scene = CadenoJarScene()
+    @State private var size = CGSize.zero
+    @State private var isVisible = false
+    @State private var shakes = 0
+    @State private var touches = 0
+    @State private var fingerPoint: CGPoint?
+    @State private var dragStart: CGPoint?
+    @State private var hasDragged = false
+    @State private var lastDragSample: (point: CGPoint, time: Date)?
+    @State private var isBreakdownPresented = false
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
+
+    private static let corner: CGFloat = 30
+    private static let frameWidth: CGFloat = 7.5
+    private var isActive: Bool { isVisible && scenePhase == .active && !jar.isEmpty }
+    private var visibleCount: Int {
+        min(jar.totalCount, CadenoJarBuilder.capacity(width: size.width, height: size.height, corner: Self.corner))
+    }
 
     var body: some View {
-        VStack(spacing: 12) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline)
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
+        let shape = RoundedRectangle(cornerRadius: Self.corner, style: .continuous)
+        VStack(alignment: .leading, spacing: 10) {
+            jarHeaderBar
+
+            CadenoJarCanvasLayer(scene: scene)
+                .frame(height: height)
+                .frame(maxWidth: .infinity)
+                .onGeometryChange(for: CGSize.self, of: { $0.size }) { size = $0 }
+                // 罐内完全透明，直接透出主画布，只保留原生液态玻璃边框与罐口镜面高光
+                .background(Color.clear)
+                .clipShape(shape)
+                .overlay {
+                    if let point = fingerPoint {
+                        Circle()
+                            .fill(
+                                RadialGradient(
+                                    colors: [
+                                        Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.08),
+                                        .clear
+                                    ],
+                                    center: .center,
+                                    startRadius: 2,
+                                    endRadius: 44
+                                )
+                            )
+                            .frame(width: 88, height: 88)
+                            .position(point)
+                            .allowsHitTesting(false)
+                            .transition(.opacity)
+                    }
                 }
-                Spacer()
+                .overlay(alignment: .top) {
+                    // 玻璃罐口轻盈的镜面高光弧，增强通透器皿质感
+                    Capsule()
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    .white.opacity(colorScheme == .dark ? 0.18 : 0.76),
+                                    .white.opacity(0)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .frame(height: 4)
+                        .padding(.horizontal, 30)
+                        .padding(.top, 5)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+                .overlay {
+                    // 苹果纯原生清透 Liquid Glass 边缘环
+                    Color.clear
+                        .jarGlassFrame(cornerRadius: Self.corner, width: Self.frameWidth)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+                .overlay {
+                    shape
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: colorScheme == .dark
+                                    ? [Color.white.opacity(0.22), Color.white.opacity(0.08)]
+                                    : [Color.black.opacity(0.07), Color.black.opacity(0.11)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            lineWidth: 1
+                        )
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+                .overlay {
+                    if jar.isEmpty {
+                        VStack(spacing: 8) {
+                            MoodSmileyOrb(mood: .radiant, size: 42)
+                                .opacity(0.65)
+                            Text(emptyHint)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                        }
+                        .padding(.horizontal, 28)
+                        .allowsHitTesting(false)
+                    }
+                }
+                .contentShape(shape)
+                // 0 延迟响应：手指轻点激起波纹弹跳，滑动直接搅动笑脸与习惯球
+                .highPriorityGesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            guard !jar.isEmpty else { return }
+                            let now = Date()
+                            let location = value.location
+                            if dragStart == nil {
+                                dragStart = location
+                                hasDragged = false
+                                lastDragSample = (location, now)
+                                fingerPoint = location
+                                return
+                            }
+                            fingerPoint = location
+                            if let start = dragStart, !hasDragged {
+                                if hypot(location.x - start.x, location.y - start.y) > 4 {
+                                    hasDragged = true
+                                    touches += 1
+                                }
+                            }
+                            if hasDragged, let previous = lastDragSample {
+                                let dt = max(now.timeIntervalSince(previous.time), 1.0 / 120.0)
+                                let vx = (location.x - previous.point.x) / dt
+                                let vy = (location.y - previous.point.y) / dt
+                                scene.stir(at: location, velocity: CGSize(width: vx, height: vy))
+                            }
+                            lastDragSample = (location, now)
+                        }
+                        .onEnded { value in
+                            if !jar.isEmpty && !hasDragged {
+                                scene.poke(at: value.location)
+                                touches += 1
+                            }
+                            withAnimation(.easeOut(duration: 0.18)) {
+                                fingerPoint = nil
+                            }
+                            dragStart = nil
+                            hasDragged = false
+                            lastDragSample = nil
+                        }
+                )
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(scopeTitle)，\(periodLabel)共积攒 \(jar.totalCount) 颗球")
+                .accessibilityHint(jar.isEmpty ? "点右上角按钮投入第一颗球" : "轻点或滑动可拨动玻璃罐里的球")
+        }
+        .sensoryFeedback(.impact(weight: .medium), trigger: shakes)
+        .sensoryFeedback(.impact(weight: .light), trigger: touches)
+        .onChange(of: jar, initial: true) { oldValue, newValue in
+            let dropped = newValue.totalCount > oldValue.totalCount && oldValue.totalCount > 0 && isVisible
+            load(dropNew: dropped)
+        }
+        .onChange(of: size) { _, _ in load(dropNew: false) }
+        .onScrollVisibilityChange(threshold: 0.1) { isVisible = $0 }
+        .onChange(of: isActive && !reduceMotion, initial: true) { _, active in
+            if active && !DemoData.isEnabled { scene.startMotion() }
+            else { scene.stopMotion() }
+        }
+        .onDisappear { scene.stopMotion() }
+        .task(id: isActive && scene.isAnimating) {
+            guard isActive, scene.isAnimating else { return }
+            let clock = ContinuousClock()
+            var nextFrame = clock.now
+            while !Task.isCancelled && scene.isAnimating {
+                scene.advance()
+                nextFrame = max(nextFrame + .microseconds(16_667), clock.now)
+                try? await clock.sleep(until: nextFrame)
+            }
+        }
+    }
+
+    // MARK: - 罐口悬浮液态玻璃控制条（分布胶囊 + 摇一摇 + 投球）
+
+    private var jarHeaderBar: some View {
+        GlassGroup(spacing: 8) {
+            HStack(spacing: 8) {
+                Button {
+                    isBreakdownPresented.toggle()
+                } label: {
+                    HStack(spacing: 6) {
+                        previewMiniOrbs
+                        Text(summaryCaption)
+                            .font(.caption.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        if !jar.isEmpty {
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 36)
+                    .glassPill(interactive: !jar.isEmpty)
+                    .contentShape(Rectangle().inset(by: -4))
+                }
+                .buttonStyle(PressableIcon())
+                .disabled(jar.isEmpty)
+                .accessibilityLabel("\(scopeTitle)\(summaryCaption)")
+                .accessibilityHint(jar.isEmpty ? "" : "轻点查看罐内笑脸与习惯分布明细")
+                .popover(isPresented: $isBreakdownPresented,
+                         attachmentAnchor: .rect(.bounds),
+                         arrowEdge: .top) {
+                    CadenoJarBreakdownCard(
+                        jar: jar,
+                        visibleCount: visibleCount,
+                        periodLabel: periodLabel,
+                        scopeTitle: scopeTitle
+                    )
+                    .presentationCompactAdaptation(.popover)
+                }
+
+                Spacer(minLength: 4)
+
+                Button {
+                    scene.shake()
+                    shakes += 1
+                } label: {
+                    Label("摇一摇", systemImage: "wind")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(jar.isEmpty ? Color.secondary : Color.primary)
+                        .padding(.horizontal, 11)
+                        .frame(minHeight: 36)
+                        .glassPill(interactive: !jar.isEmpty)
+                        .contentShape(Rectangle().inset(by: -4))
+                }
+                .buttonStyle(PressableIcon())
+                .disabled(jar.isEmpty)
+                .accessibilityLabel("摇一摇玻璃罐")
+
                 Button(action: onAction) {
                     Label(actionLabel, systemImage: "plus")
-                        .font(.caption.weight(.semibold))
+                        .font(.caption.weight(.bold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
+                        .frame(minHeight: 36)
                         .background(accentColor, in: Capsule())
+                        .contentShape(Rectangle().inset(by: -4))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableIcon())
+                .accessibilityLabel(actionLabel)
             }
+        }
+    }
 
-            // 玻璃罐主体（固定舒适高度，外框拟真玻璃材质）
-            ZStack {
-                // 罐内柔光底
-                jarShape
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                accentColor.opacity(0.06),
-                                Palette.inset.opacity(0.65),
-                                accentColor.opacity(0.09),
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-
-                // SpriteKit 物理碰撞场景
-                SpriteView(scene: scene, options: [.allowsTransparency])
-                    .clipShape(jarShape)
-                    .allowsHitTesting(false)
-
-                if marbles.isEmpty {
-                    VStack(spacing: 6) {
-                        Image(systemName: "sparkles")
-                            .font(.title2)
-                            .foregroundStyle(.tertiary)
-                        Text(emptyHint)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
+    @ViewBuilder
+    private var previewMiniOrbs: some View {
+        let top = jar.topStyles(limit: 3)
+        if !top.isEmpty {
+            HStack(spacing: -4) {
+                ForEach(top, id: \.self) { style in
+                    switch style {
+                    case let .mood(level):
+                        MoodSmileyOrb(mood: level, size: 15)
+                            .overlay(Circle().strokeBorder(Palette.canvas, lineWidth: 1))
+                    case let .tracker(_, colorHex, symbol, _):
+                        TrackerOrbView(colorHex: colorHex, symbol: symbol, size: 15)
+                            .overlay(Circle().strokeBorder(Palette.canvas, lineWidth: 1))
                     }
-                    .padding(.horizontal, 28)
                 }
-
-                // 玻璃高光与罐口细节
-                jarOverlay
             }
-            .frame(width: 236, height: 244)
-            .contentShape(Rectangle())
-            .onTapGesture {
-                shakeTick += 1
-                scene.nudgeMarbles()
-            }
-            .sensoryFeedback(.impact(weight: .light), trigger: shakeTick)
-            .onAppear {
-                scene.configure(size: CGSize(width: 236, height: 244))
-                scene.sync(marbles: marbles)
-                scene.startMotion()
-            }
-            .onDisappear {
-                scene.stopMotion()
-            }
-            .onChange(of: marbles) { _, newValue in
-                scene.sync(marbles: newValue)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(title)，当前共有 \(marbles.count) 颗球。\(subtitle)")
-            .accessibilityHint("轻点可轻晃玻璃罐")
+            .accessibilityHidden(true)
         }
-        .frame(maxWidth: .infinity)
-        .card(cornerRadius: 24, padding: 16)
     }
 
-    private var jarShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: 42, style: .continuous)
+    private var summaryCaption: String {
+        if jar.isEmpty { return "\(scopeTitle) · 暂无" }
+        return "\(scopeTitle) · \(jar.totalCount.formatted()) 颗"
     }
 
-    private var jarOverlay: some View {
-        ZStack {
-            // 顶部磨砂罐盖与瓶口环
-            VStack(spacing: 0) {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(.ultraThinMaterial)
-                    .frame(width: 112, height: 14)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(.white.opacity(0.45), lineWidth: 1)
-                    )
-                    .offset(y: -5)
-                Spacer()
-            }
-
-            // 玻璃外缘高光描边
-            jarShape
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [.white.opacity(0.65), .secondary.opacity(0.18), .white.opacity(0.38)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 2
-                )
-
-            // 左侧玻璃反光弧带
-            HStack {
-                Capsule()
-                    .fill(
-                        LinearGradient(
-                            colors: [.white.opacity(0.48), .white.opacity(0.05)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    .frame(width: 8, height: 146)
-                    .padding(.leading, 14)
-                    .padding(.top, 12)
-                Spacer()
-            }
-        }
-        .allowsHitTesting(false)
+    private func load(dropNew: Bool) {
+        guard size.width > 0, size.height > 0 else { return }
+        let orbs = jar.orbs(limit: visibleCount)
+        scene.load(orbs, size: size, corner: Self.corner, dropNew: dropNew)
     }
 }
 
-// MARK: - SpriteKit 物理玻璃罐场景
+// MARK: - 点击统计胶囊弹出的液态玻璃分布明细卡
 
-final class GlassJarScene: SKScene {
-    private var marbleNodes: [String: SKNode] = [:]
-    private var configured = false
-    private let motionManager = CMMotionManager()
-    private static var textureCache: [String: SKTexture] = [:]
+struct CadenoJarBreakdownCard: View {
+    let jar: CadenoJarData
+    let visibleCount: Int
+    let periodLabel: String
+    let scopeTitle: String
 
-    func configure(size: CGSize) {
-        self.size = size
-        scaleMode = .resizeFill
-        backgroundColor = .clear
-        physicsWorld.gravity = CGVector(dx: 0, dy: -8.5)
-        guard !configured else { return }
-        configured = true
-        buildContainerWalls()
+    @Environment(\.dismiss) private var dismiss
+
+    private var isScaled: Bool { visibleCount > 0 && visibleCount < jar.totalCount }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(scopeTitle)明细")
+                        .font(.headline)
+                    Text(isScaled
+                         ? "\(periodLabel) · 共 \(jar.totalCount.formatted()) 颗 · 罐内示意 \(visibleCount.formatted()) 颗"
+                         : "\(periodLabel) · 共 \(jar.totalCount.formatted()) 颗")
+                        .font(.caption2)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 32, height: 32)
+                        .contentShape(Rectangle().inset(by: -6))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("关闭明细")
+            }
+
+            Divider()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    let moodItems = jar.items.filter(\.isMood)
+                    let habitItems = jar.items.filter { !$0.isMood }
+
+                    if !moodItems.isEmpty {
+                        sectionBlock(title: "心情笑脸", count: jar.moodCount, items: moodItems)
+                    }
+                    if !habitItems.isEmpty {
+                        sectionBlock(title: "习惯与积攒", count: jar.habitCount, items: habitItems)
+                    }
+                }
+            }
+            .frame(maxHeight: 320)
+        }
+        .padding(16)
+        .frame(width: 296)
     }
 
-    private func buildContainerWalls() {
-        let inset: CGFloat = 10
-        let rect = CGRect(x: inset, y: inset, width: max(40, size.width - inset * 2), height: max(40, size.height - inset * 2))
-        let path = UIBezierPath(roundedRect: rect, cornerRadius: 34)
-        let body = SKPhysicsBody(edgeLoopFrom: path.cgPath)
-        body.friction = 0.25
-        body.restitution = 0.36
-        physicsBody = body
+    private func sectionBlock(title: String, count: Int, items: [JarBreakdownItem]) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack {
+                Text(title)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("\(count.formatted()) 颗")
+                    .font(.caption2.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+
+            ForEach(items) { item in
+                let share = jar.totalCount > 0 ? Double(item.count) / Double(jar.totalCount) : 0
+                let tint: Color = switch item.style {
+                case let .mood(level): Color(hexString: level.colorHex)
+                case let .tracker(_, hex, _, _): Color(hexString: hex)
+                }
+
+                HStack(spacing: 8) {
+                    switch item.style {
+                    case let .mood(level):
+                        MoodSmileyOrb(mood: level, size: 18)
+                    case let .tracker(_, hex, symbol, _):
+                        TrackerOrbView(colorHex: hex, symbol: symbol, size: 18)
+                    }
+
+                    Text(item.title)
+                        .font(.caption.weight(.medium))
+                        .frame(width: 62, alignment: .leading)
+                        .lineLimit(1)
+
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.primary.opacity(0.08))
+                            Capsule()
+                                .fill(tint)
+                                .frame(width: max(4, proxy.size.width * share))
+                        }
+                    }
+                    .frame(height: 6)
+
+                    HStack(spacing: 4) {
+                        Text("\(item.count)")
+                            .font(.caption.weight(.semibold))
+                            .monospacedDigit()
+                        if item.costAmount > 0 {
+                            Text(String(format: "¥%.0f", item.costAmount))
+                                .font(.caption2)
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Text(String(format: "%.0f%%", share * 100))
+                                .font(.caption2)
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                                .frame(minWidth: 28, alignment: .trailing)
+                        }
+                    }
+                    .fixedSize()
+                }
+            }
+        }
     }
+}
 
-    func sync(marbles: [JarMarble]) {
-        let visible = Array(marbles.prefix(48))
-        let desiredIDs = Set(visible.map(\.id))
+// MARK: - 60fps Canvas 渲染层与精灵缓存
 
-        // 移除不再属于当前月/当前罐的球
-        for (id, node) in marbleNodes where !desiredIDs.contains(id) {
-            node.removeFromParent()
-            marbleNodes.removeValue(forKey: id)
-        }
+private struct CadenoJarCanvasLayer: View {
+    let scene: CadenoJarScene
 
-        let radius = marbleRadius(for: visible.count)
-        for (index, marble) in visible.enumerated() {
-            if marbleNodes[marble.id] != nil { continue }
-            let texture = Self.orbTexture(colorHex: marble.colorHex,
-                                          highlightHex: marble.highlightHex,
-                                          symbol: marble.symbol,
-                                          diameter: radius * 2)
-            let node = SKSpriteNode(texture: texture, size: CGSize(width: radius * 2, height: radius * 2))
-            // 确定性落点横向分布，避免所有球堆在正中
-            let spread = max(20, size.width - radius * 2 - 32)
-            let lane = CGFloat((index * 37 + 13) % 100) / 100.0
-            let x = radius + 16 + lane * spread
-            let y = size.height - radius - 18 - CGFloat((index % 4) * 6)
-            node.position = CGPoint(x: x, y: max(radius + 16, y))
-
-            let body = SKPhysicsBody(circleOfRadius: radius - 0.5)
-            body.restitution = 0.42
-            body.friction = 0.2
-            body.linearDamping = 0.35
-            body.angularDamping = 0.45
-            body.allowsRotation = true
-            node.physicsBody = body
-
-            addChild(node)
-            marbleNodes[marble.id] = node
+    var body: some View {
+        let frame = scene.frame
+        return Canvas { context, _ in
+            scene.draw(in: &context, frame: frame)
         }
     }
+}
 
-    /// 轻点玻璃罐给球体一个随机微弹跳脉冲。
-    func nudgeMarbles() {
-        for node in marbleNodes.values {
-            let dx = CGFloat.random(in: -14...14)
-            let dy = CGFloat.random(in: 18...34)
-            node.physicsBody?.applyImpulse(CGVector(dx: dx, dy: dy))
+@MainActor @Observable
+final class CadenoJarScene {
+    private(set) var frame = 0
+    private(set) var isAnimating = false
+
+    @ObservationIgnored private var physics = CadenoJarPhysics()
+    @ObservationIgnored private var styles: [JarOrbStyle] = []
+    @ObservationIgnored private var sprites: [JarOrbStyle: Image] = [:]
+    @ObservationIgnored private let motion = CMMotionManager()
+    @ObservationIgnored private var restGravity = (x: 0.0, y: 1.0)
+
+    func load(_ styles: [JarOrbStyle], size: CGSize, corner: CGFloat, dropNew: Bool = false) {
+        guard size.width > 0, size.height > 0 else { return }
+        self.styles = styles
+
+        for style in Set(styles) where sprites[style] == nil {
+            let content: AnyView = switch style {
+            case let .mood(level):
+                AnyView(MoodSmileyOrb(mood: level, size: 48))
+            case let .tracker(_, colorHex, symbol, _):
+                AnyView(TrackerOrbView(colorHex: colorHex, symbol: symbol, size: 48))
+            }
+            let renderer = ImageRenderer(content: content)
+            renderer.scale = 3
+            if let uiImage = renderer.uiImage {
+                sprites[style] = Image(uiImage: uiImage)
+            }
         }
+
+        physics.corner = corner
+        let radius = CadenoJarBuilder.radius(count: styles.count, width: size.width, height: size.height, corner: corner)
+        if dropNew && !DemoData.isEnabled {
+            physics.dropFromTop(newCount: styles.count, radius: radius, width: size.width, height: size.height)
+            isAnimating = true
+        } else {
+            physics.fillPacked(count: styles.count, radius: radius, width: size.width, height: size.height)
+            isAnimating = false
+        }
+        restGravity = (0, 1)
+        physics.gravityX = 0
+        physics.gravityY = 1400
+        frame &+= 1
     }
 
     func startMotion() {
         #if !targetEnvironment(simulator)
-        guard motionManager.isDeviceMotionAvailable, !motionManager.isDeviceMotionActive else { return }
-        motionManager.deviceMotionUpdateInterval = 1.0 / 30.0
-        motionManager.startDeviceMotionUpdates(to: .main) { [weak self] motion, _ in
-            guard let self, let gravity = motion?.gravity else { return }
-            self.physicsWorld.gravity = CGVector(dx: gravity.x * 11.5, dy: gravity.y * 11.5)
+        guard motion.isDeviceMotionAvailable, !motion.isDeviceMotionActive else { return }
+        motion.deviceMotionUpdateInterval = 1.0 / 30
+        motion.startDeviceMotionUpdates(to: .main) { [weak self] sample, _ in
+            guard let gravity = sample?.gravity else { return }
+            let x = gravity.x
+            let y = -gravity.y
+            Task { @MainActor in self?.updateGravity(x: x, y: y) }
         }
         #endif
     }
 
     func stopMotion() {
         #if !targetEnvironment(simulator)
-        if motionManager.isDeviceMotionActive {
-            motionManager.stopDeviceMotionUpdates()
+        if motion.isDeviceMotionActive {
+            motion.stopDeviceMotionUpdates()
         }
         #endif
     }
 
-    private func marbleRadius(for count: Int) -> CGFloat {
-        switch count {
-        case 0...10: 22
-        case 11...22: 18.5
-        case 23...34: 15.5
-        default: 13.5
+    private func updateGravity(x: Double, y: Double) {
+        guard motion.isDeviceMotionActive, !styles.isEmpty else { return }
+        physics.gravityX = x * 1400
+        physics.gravityY = y * 1400
+        if !isAnimating && abs(x - restGravity.x) + abs(y - restGravity.y) > 0.12 {
+            physics.wake()
+            isAnimating = true
         }
     }
 
-    /// 生成带 3D 球体高光、柔影与内部符号的离屏贴图并按外观缓存。
-    private static func orbTexture(colorHex: String, highlightHex: String, symbol: String, diameter: CGFloat) -> SKTexture {
-        let key = "\(colorHex)|\(highlightHex)|\(symbol)|\(Int(diameter.rounded()))"
-        if let cached = textureCache[key] { return cached }
+    func shake() {
+        guard !styles.isEmpty else { return }
+        physics.blow()
+        isAnimating = true
+    }
 
-        let size = CGSize(width: diameter, height: diameter)
-        let renderer = UIGraphicsImageRenderer(size: size)
-        let image = renderer.image { ctx in
-            let cg = ctx.cgContext
-            let rect = CGRect(origin: .zero, size: size)
-            cg.addEllipse(in: rect.insetBy(dx: 0.5, dy: 0.5))
-            cg.clip()
+    func poke(at point: CGPoint) {
+        guard !styles.isEmpty else { return }
+        physics.poke(at: point.x, y: point.y)
+        isAnimating = true
+    }
 
-            let hi = UIColor(hexString: highlightHex)
-            let base = UIColor(hexString: colorHex)
-            let colors = [hi.cgColor, base.cgColor, base.withAlphaComponent(0.92).cgColor] as CFArray
-            if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0.0, 0.58, 1.0]) {
-                let startCenter = CGPoint(x: diameter * 0.34, y: diameter * 0.28)
-                let endCenter = CGPoint(x: diameter * 0.5, y: diameter * 0.5)
-                cg.drawRadialGradient(gradient,
-                                      startCenter: startCenter, startRadius: diameter * 0.05,
-                                      endCenter: endCenter, endRadius: diameter * 0.54,
-                                      options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-            }
+    func stir(at point: CGPoint, velocity: CGSize) {
+        guard !styles.isEmpty else { return }
+        physics.stir(at: point.x, y: point.y, vx: velocity.width, vy: velocity.height)
+        isAnimating = true
+    }
 
-            // 玻璃球顶部柔白高光点
-            let glossRect = CGRect(x: diameter * 0.20, y: diameter * 0.14, width: diameter * 0.34, height: diameter * 0.20)
-            cg.setFillColor(UIColor.white.withAlphaComponent(0.45).cgColor)
-            cg.fillEllipse(in: glossRect)
-
-            // 居中符号图标
-            let config = UIImage.SymbolConfiguration(pointSize: diameter * 0.40, weight: .bold)
-            if let symImg = UIImage(systemName: symbol, withConfiguration: config)?
-                .withTintColor(.white.withAlphaComponent(0.95), renderingMode: .alwaysOriginal) {
-                let symSize = symImg.size
-                let origin = CGPoint(x: (diameter - symSize.width) / 2, y: (diameter - symSize.height) / 2)
-                symImg.draw(at: origin)
-            }
-
-            // 细微亮边
-            cg.setStrokeColor(UIColor.white.withAlphaComponent(0.35).cgColor)
-            cg.setLineWidth(1.2)
-            cg.strokeEllipse(in: rect.insetBy(dx: 1, dy: 1))
+    func advance() {
+        if !physics.isResting { physics.step(1.0 / 60) }
+        if physics.isResting {
+            restGravity = (physics.gravityX / 1400, physics.gravityY / 1400)
+            isAnimating = false
         }
-        let texture = SKTexture(image: image)
-        textureCache[key] = texture
-        return texture
+        frame &+= 1
+    }
+
+    func draw(in context: inout GraphicsContext, frame _: Int) {
+        let resolved = sprites.mapValues { context.resolve($0) }
+        for (style, ball) in zip(styles, physics.balls) {
+            let diameter = ball.radius * 2
+            let rect = CGRect(
+                x: ball.x - ball.radius,
+                y: ball.y - ball.radius,
+                width: diameter,
+                height: diameter
+            ).insetBy(dx: 0.25, dy: 0.25)
+            if let sprite = resolved[style] {
+                context.draw(sprite, in: rect)
+            } else {
+                let hex: String = switch style {
+                case let .mood(level): level.colorHex
+                case let .tracker(_, colorHex, _, _): colorHex
+                }
+                context.fill(Path(ellipseIn: rect), with: .color(Color(hexString: hex)))
+            }
+        }
     }
 }

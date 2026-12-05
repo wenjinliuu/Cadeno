@@ -16,47 +16,15 @@ struct QuickMoodSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
-                    // 3D 质感大心情球预览
-                    ZStack {
-                        Circle()
-                            .fill(
-                                RadialGradient(
-                                    colors: [
-                                        Color(hexString: selectedMood.highlightHex),
-                                        Color(hexString: selectedMood.colorHex),
-                                        Color(hexString: selectedMood.colorHex).opacity(0.85),
-                                    ],
-                                    center: UnitPoint(x: 0.34, y: 0.28),
-                                    startRadius: 6,
-                                    endRadius: 56
-                                )
-                            )
-                            .frame(width: 96, height: 96)
-                            .shadow(color: Color(hexString: selectedMood.colorHex).opacity(0.42), radius: 18, y: 8)
-                            .overlay(
-                                Circle()
-                                    .strokeBorder(.white.opacity(0.45), lineWidth: 1.5)
-                            )
-                            .overlay(alignment: .topLeading) {
-                                Ellipse()
-                                    .fill(.white.opacity(0.42))
-                                    .frame(width: 28, height: 15)
-                                    .rotationEffect(.degrees(-28))
-                                    .offset(x: 18, y: 15)
-                            }
-                        Image(systemName: selectedMood.symbol)
-                            .font(.system(size: 34, weight: .bold))
-                            .foregroundStyle(.white)
-                            .shadow(color: .black.opacity(0.14), radius: 3, y: 2)
-                    }
-                    .padding(.top, 8)
-                    .animation(.spring(response: 0.35, dampingFraction: 0.72), value: selectedMood)
-                    .accessibilityHidden(true)
+                    // 3D 矢量笑脸大心情球预览
+                    MoodSmileyOrb(mood: selectedMood, size: 100, showShadow: true)
+                        .padding(.top, 8)
+                        .animation(.spring(response: 0.35, dampingFraction: 0.72), value: selectedMood)
 
                     Text(selectedMood.label)
                         .font(.title3.weight(.bold))
 
-                    // 5 档情绪球选择器
+                    // 5 档笑脸情绪球选择器
                     HStack(spacing: 10) {
                         ForEach(MoodLevel.allCases) { level in
                             let active = selectedMood == level
@@ -64,21 +32,16 @@ struct QuickMoodSheet: View {
                                 withAnimation(.snappy(duration: 0.25)) { selectedMood = level }
                             } label: {
                                 VStack(spacing: 6) {
-                                    ZStack {
-                                        Circle()
-                                            .fill(Color(hexString: level.colorHex).opacity(active ? 1 : 0.22))
-                                            .frame(width: 46, height: 46)
-                                        Image(systemName: level.symbol)
-                                            .font(.body.weight(.semibold))
-                                            .foregroundStyle(active ? .white : Color(hexString: level.colorHex))
-                                    }
-                                    .overlay {
-                                        if active {
-                                            Circle()
-                                                .strokeBorder(Color(hexString: level.colorHex), lineWidth: 2)
-                                                .padding(-3)
+                                    MoodSmileyOrb(mood: level, size: active ? 48 : 42, showShadow: active)
+                                        .opacity(active ? 1 : 0.62)
+                                        .overlay {
+                                            if active {
+                                                Circle()
+                                                    .strokeBorder(Color(hexString: level.colorHex), lineWidth: 2.2)
+                                                    .padding(-4)
+                                            }
                                         }
-                                    }
+                                        .frame(width: 52, height: 52)
                                     Text(level.shortLabel)
                                         .font(.caption2.weight(active ? .bold : .medium))
                                         .foregroundStyle(active ? .primary : .secondary)

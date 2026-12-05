@@ -1,9 +1,0 @@
-<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="inner-violet-grad" x1="20%" y1="80%" x2="80%" y2="20%">
-      <stop offset="0%" stop-color="#9D7BFF"/>
-      <stop offset="100%" stop-color="#C084FC"/>
-    </linearGradient>
-  </defs>
-  <path id="inner-violet" fill="url(#inner-violet-grad)" d="M 417.64 689.47 A 201.00 201.00 0 1 0 539.97 312.96 A 37.00 37.00 0 0 0 529.67 386.24 A 127.00 127.00 0 1 1 452.38 624.13 A 37.00 37.00 0 0 0 417.64 689.47 Z"/>
-</svg>

@@ -112,21 +112,7 @@ struct SharePosterSheet: View {
                     )
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 8) {
                     ForEach(moments.prefix(20)) { m in
-                        Circle()
-                            .fill(
-                                RadialGradient(
-                                    colors: [Color(hexString: m.mood.highlightHex), Color(hexString: m.mood.colorHex)],
-                                    center: UnitPoint(x: 0.35, y: 0.3),
-                                    startRadius: 2,
-                                    endRadius: 22
-                                )
-                            )
-                            .frame(width: 36, height: 36)
-                            .overlay {
-                                Image(systemName: m.mood.symbol)
-                                    .font(.caption.weight(.bold))
-                                    .foregroundStyle(.white)
-                            }
+                        MoodSmileyOrb(mood: m.mood, size: 38)
                     }
                 }
                 .padding(16)

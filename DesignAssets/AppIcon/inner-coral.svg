@@ -1,9 +1,0 @@
-<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="inner-coral-grad" x1="20%" y1="10%" x2="80%" y2="90%">
-      <stop offset="0%" stop-color="#FF9B6A"/>
-      <stop offset="100%" stop-color="#F97352"/>
-    </linearGradient>
-  </defs>
-  <path id="inner-coral" fill="url(#inner-coral-grad)" d="M 539.97 312.96 A 201.00 201.00 0 0 0 417.64 689.47 A 37.00 37.00 0 0 0 452.38 624.13 A 127.00 127.00 0 0 1 529.67 386.24 A 37.00 37.00 0 0 0 539.97 312.96 Z"/>
-</svg>

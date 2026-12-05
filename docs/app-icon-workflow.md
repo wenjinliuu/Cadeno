@@ -2,7 +2,7 @@
 
 ## 文件位置
 
-- 设计母版：`DesignAssets/AppIcon/*.svg`（五个独立闭合矢量图层）
+- 设计母版：`DesignAssets/AppIcon/*.svg`（四个独立闭合矢量图层）
 - Xcode 编译文件：`ios/Cadeno/Resources/AppIcon.icon/`
 - 素材同步脚本：`ios/Scripts/sync-app-icon.sh`
 - 工程设置：`ios/project.yml`，App Icon 名称为 `AppIcon`
@@ -11,9 +11,9 @@
 
 ## 修改方式
 
-修改五个 SVG 设计母版并 push 即可。三个 iOS workflow 都会先把它们同步成 1024 × 1024 的 `.icon` 矢量图层，再交给 Xcode。不要在 Asset Catalog 里重新创建另一个 `AppIcon`。
+修改四个 SVG 设计母版并 push 即可。三个 iOS workflow 都会先把它们同步成 1024 × 1024 的 `.icon` 矢量图层，再交给 Xcode。不要在 Asset Catalog 里重新创建另一个 `AppIcon`。
 
-当前 `.icon` 使用 Apple 正式支持的分层 Liquid Glass 结构：系统底板（`system-light` / `system-dark`）+ 外蓝 C 弧、中绿 C 弧、中橙叠压段、内珊瑚弧、内紫叠压弧各自独立分组。SVG 只保存闭合平面矢量形状与基础渐变，不包含位图、圆角蒙版、烘焙玻璃、高光或阴影；所有液态玻璃折射、零磨砂镜面高光、叠层透明混色（浅色 `multiply` / 深色 `screen` / 着色 `normal`）与多模式适配统一由 `icon.json` 与 Xcode 渲染。
+当前 `.icon` 使用 Apple 正式支持的 4 组分层 Liquid Glass 结构：系统底板（`system-light` / `system-dark`）+ 上短蓝胶囊、中绿胶囊、下长珊瑚胶囊、顶层紫色竖向时间指针（`X = 420 px`）各自独立分组。SVG 只保存闭合平面矢量形状与基础渐变，不包含位图、圆角蒙版、烘焙玻璃、高光或阴影；所有液态玻璃折射、零磨砂镜面高光、叠层透明混色（浅色 `multiply` / 深色 `screen` / 着色 `normal`）与多模式适配统一由 `icon.json` 与 Xcode 渲染。
 
 ## CI 的判断顺序
 

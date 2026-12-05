@@ -2,9 +2,9 @@ import SwiftUI
 
 /// 卡片与浮层的统一封装。
 ///
-/// 页面是纯灰底，内容分成「底 → 卡片 → 格子」三层，靠系统分组背景色拉开层次，
-/// 而不是靠阴影堆叠。玻璃材质只留给真正浮在内容之上的东西（轻提示、悬浮控件），
-/// 纯色背景下大面积玻璃没有可折射的内容，只会显脏。
+/// 页面是纯白 / 纯黑底，内容分成「底 → 卡片 → 格子」三层，靠层次色拉开边界，
+/// 而不是靠重阴影堆叠。所有 iOS 26 Liquid Glass 系统 API 集中收口在这个文件里，
+/// 页面代码一律调用语义化修饰符。
 extension View {
 
     /// 页面底色。`Form` 默认那层分组灰要先隐掉，否则盖不住。
@@ -37,10 +37,38 @@ extension View {
         glassEffect(GlassStyle.pill(tint: tint, interactive: interactive), in: Capsule())
     }
 
+    /// 胶囊玻璃：悬浮在内容之上的筛选条、控制按钮与轻提示。
+    func glassPill(tint: Color? = nil, interactive: Bool = true) -> some View {
+        glassEffect(GlassStyle.pill(tint: tint, interactive: interactive), in: Capsule())
+    }
+
+    /// 饱满着色液态玻璃胶囊：用于主强调或选中态交互按钮。
+    func glassProminentPill(tint: Color, interactive: Bool = true) -> some View {
+        glassEffect(GlassStyle.prominent(tint: tint, interactive: interactive), in: Capsule())
+    }
+
+    /// 圆形玻璃：独立悬浮翻月箭头、快捷图标等圆形控件。
+    func glassCircle(tint: Color? = nil, interactive: Bool = true) -> some View {
+        glassEffect(GlassStyle.pill(tint: tint, interactive: interactive), in: Circle())
+    }
+
     /// 浮在图表、内容上的小卡片：透得见底下的东西。用最通透的 `.clear` 玻璃——
     /// `.regular` 压在白卡片上会自适应变得几乎不透明，看着就是一块白底。
     func glassCard(cornerRadius: CGFloat = 12) -> some View {
         glassEffect(.clear, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+    }
+
+    /// 苹果纯原生清透液态玻璃罐边框：只保留边缘一圈可实时采样折射的玻璃环，
+    /// 罐内保持完全透明，让球体与笑脸保持通透锐利。
+    func jarGlassFrame(cornerRadius: CGFloat, width: CGFloat) -> some View {
+        let outline = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        return glassEffect(.clear, in: outline)
+            .mask(outline.strokeBorder(lineWidth: width).opacity(0.68))
+    }
+
+    /// 清透玻璃胶囊指针（供 24h 表盘紫色透明指针使用）。
+    func glassNeedle(tint: Color) -> some View {
+        glassEffect(Glass.clear.tint(tint.opacity(0.38)), in: Capsule())
     }
 }
 
@@ -48,9 +76,56 @@ extension View {
 enum GlassStyle {
     static func pill(tint: Color?, interactive: Bool) -> Glass {
         var glass = Glass.regular
-        if let tint { glass = glass.tint(tint.opacity(0.22)) }
+        if let tint { glass = glass.tint(tint.opacity(0.20)) }
         if interactive { glass = glass.interactive() }
         return glass
+    }
+
+    static func prominent(tint: Color, interactive: Bool) -> Glass {
+        var glass = Glass.regular.tint(tint)
+        if interactive { glass = glass.interactive() }
+        return glass
+    }
+}
+
+/// 一组会互相融合的液态玻璃元素容器。
+struct GlassGroup<Content: View>: View {
+    var spacing: CGFloat = 12
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        GlassEffectContainer(spacing: spacing) {
+            content
+        }
+    }
+}
+
+/// 图标按钮的按下即时反馈。
+struct PressableIcon: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.92 : 1)
+            .opacity(configuration.isPressed ? 0.72 : 1)
+            .animation(.spring(duration: 0.22, bounce: 0), value: configuration.isPressed)
+    }
+}
+
+/// 设置页圆角方形彩色图标，与 iOS 系统「设置」保持一致的观感。
+struct SettingsIcon: View {
+    let symbol: String
+    let tint: Color
+    var size: CGFloat = 29
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+            .fill(tint)
+            .frame(width: size, height: size)
+            .overlay(
+                Image(systemName: symbol)
+                    .font(.system(size: size * 0.50, weight: .semibold))
+                    .foregroundStyle(.white)
+            )
+            .accessibilityHidden(true)
     }
 }
 

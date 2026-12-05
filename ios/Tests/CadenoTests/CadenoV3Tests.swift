@@ -200,4 +200,119 @@ final class CadenoV3Tests: XCTestCase {
         XCTAssertFalse(InsightsEngine.weeklyWaveSeries(endingAt: today, weeks: 6, document: doc).isEmpty)
         XCTAssertFalse(InsightsEngine.generateInsights(monthKey: "2026-11", document: doc).isEmpty)
     }
+
+    // MARK: - 24h 三层表盘几何、直拖调时与习惯节点
+
+    func test24hDialThreeLayersHabitNodesAndDragMath() {
+        let today = "2026-11-30"
+        let doc = DemoData.document(today: ScheduleCalendar.date(from: today)!)
+        let dial = RhythmDialMath.build(for: today, document: doc, now: EventClock.date(key: today, time: "15:00"))
+
+        XCTAssertEqual(DialArcKind.shift.lane, 0)
+        XCTAssertEqual(DialArcKind.course.lane, 0)
+        XCTAssertEqual(DialArcKind.timer.lane, 1)
+        XCTAssertEqual(DialArcKind.event.lane, 2)
+
+        XCTAssertTrue(dial.arcs.contains { $0.kind == .event && $0.isEditable })
+        XCTAssertFalse(dial.habitNodes.isEmpty, "今日打卡/计数/数值习惯应映射为中环绿习惯节点")
+        XCTAssertGreaterThan(dial.completedHabits, 0)
+
+        // 坐标 ↔ 分钟映射（00:00 在正上方 12 点钟方向，顺时针旋转）
+        let center = CGPoint(x: 150, y: 150)
+        XCTAssertEqual(RhythmDialMath.minute(for: CGPoint(x: 150, y: 50), center: center), 0, accuracy: 0.5)
+        XCTAssertEqual(RhythmDialMath.minute(for: CGPoint(x: 250, y: 150), center: center), 360, accuracy: 0.5)
+        XCTAssertEqual(RhythmDialMath.minute(for: CGPoint(x: 150, y: 250), center: center), 720, accuracy: 0.5)
+        XCTAssertEqual(RhythmDialMath.minute(for: CGPoint(x: 50, y: 150), center: center), 1080, accuracy: 0.5)
+
+        // 拖拽起止端点与整段平移（至少保留 15 分钟且不越界）
+        let resizedStart = RhythmDialMath.adjustedRange(originalStart: 540, originalEnd: 600, mode: .startHandle, pointerMinute: 595, step: 15)
+        XCTAssertEqual(resizedStart.start, 585)
+        XCTAssertEqual(resizedStart.end, 600)
+
+        let resizedEnd = RhythmDialMath.adjustedRange(originalStart: 540, originalEnd: 600, mode: .endHandle, pointerMinute: 673, step: 15)
+        XCTAssertEqual(resizedEnd.start, 540)
+        XCTAssertEqual(resizedEnd.end, 675)
+
+        let moved = RhythmDialMath.adjustedRange(originalStart: 540, originalEnd: 600, mode: .moveBody(initialMinute: 570), pointerMinute: 630, step: 15)
+        XCTAssertEqual(moved.start, 600)
+        XCTAssertEqual(moved.end, 660)
+
+        let active = RhythmDialMath.activeArcs(at: 525, in: dial.arcs) // 08:45 覆盖「交接班例会」
+        XCTAssertTrue(active.contains { $0.title == "交接班例会" })
+    }
+
+    @MainActor
+    func testStoreDirectDialTimeEditingForEventsAndShifts() {
+        let today = "2026-11-30"
+        var doc = ScheduleDocument.makeDefault()
+        doc.records = [
+            DayRecord(date: today, shiftId: ShiftID.day, hours: 12, planned: true),
+        ]
+        doc.events = [
+            CalendarEvent(id: "evt-dial-1", title: "午后复盘", startDate: today, isAllDay: false, startTime: "14:00", endTime: "15:00"),
+        ]
+
+        let store = ScheduleStore(document: doc)
+        store.updateEventTime(eventId: "evt-dial-1", startMinute: 15 * 60 + 15, endMinute: 16 * 60 + 45)
+        XCTAssertEqual(store.document.events.first?.startTime, "15:15")
+        XCTAssertEqual(store.document.events.first?.endTime, "16:45")
+
+        // 仅改当天班次时间，工时同步重算
+        store.updateShiftCustomTime(on: today, startMinute: 9 * 60, endMinute: 18 * 60)
+        let rec = store.record(on: today)
+        XCTAssertEqual(rec?.startTime, "09:00")
+        XCTAssertEqual(rec?.endTime, "18:00")
+        XCTAssertEqual(rec?.hours ?? 0, 9.0, accuracy: 0.01)
+    }
+
+    // MARK: - 统一液态玻璃球罐（合并/拆分、动态球径与 PBD 物理稳定性）
+
+    func testUnifiedGlassJarMergeSplitDynamicRadiusAndPhysics() {
+        let today = "2026-11-30"
+        var doc = DemoData.document(today: ScheduleCalendar.date(from: today)!)
+        // 同一天追加多条喝水数值日志，验证数值型按日聚合成 1 颗球不刷屏
+        doc.trackerLogs.append(TrackerLog(trackerId: TrackerTemplates.waterID, dateKey: today, value: 250))
+        doc.trackerLogs.append(TrackerLog(trackerId: TrackerTemplates.waterID, dateKey: today, value: 250))
+
+        let combined = CadenoJarBuilder.build(document: doc, scope: .combined, period: .month, focusedMonthKey: "2026-11", focusedYear: 2026)
+        let moodOnly = CadenoJarBuilder.build(document: doc, scope: .moodOnly, period: .month, focusedMonthKey: "2026-11", focusedYear: 2026)
+        let habitsOnly = CadenoJarBuilder.build(document: doc, scope: .habitsOnly, period: .month, focusedMonthKey: "2026-11", focusedYear: 2026)
+        let milkTeaOnly = CadenoJarBuilder.build(document: doc, scope: .tracker(TrackerTemplates.milkTeaID), period: .month, focusedMonthKey: "2026-11", focusedYear: 2026)
+
+        XCTAssertGreaterThan(moodOnly.totalCount, 0)
+        XCTAssertGreaterThan(habitsOnly.totalCount, 0)
+        XCTAssertEqual(combined.totalCount, moodOnly.totalCount + habitsOnly.totalCount, "合并大罐球数应等于心情罐与习惯总罐之和")
+        XCTAssertGreaterThan(milkTeaOnly.totalCount, 0)
+        XCTAssertLessThan(milkTeaOnly.totalCount, habitsOnly.totalCount)
+
+        // 动态球径随数量单调缩小并落在合理范围内
+        let r5 = CadenoJarBuilder.radius(count: 5, width: 360, height: 292)
+        let r40 = CadenoJarBuilder.radius(count: 40, width: 360, height: 292)
+        let r180 = CadenoJarBuilder.radius(count: 180, width: 360, height: 292)
+        let r360 = CadenoJarBuilder.radius(count: 360, width: 360, height: 292)
+        XCTAssertGreaterThanOrEqual(r5, r40)
+        XCTAssertGreaterThanOrEqual(r40, r180)
+        XCTAssertGreaterThanOrEqual(r180, r360)
+        XCTAssertGreaterThanOrEqual(r360, CadenoJarBuilder.minDiameter / 2 - 0.01)
+        XCTAssertLessThanOrEqual(r5, CadenoJarBuilder.maxDiameter / 2 + 0.01)
+
+        // PBD 物理引擎：密排 + 轻点 + 搅动 + 摇一摇后所有球仍在圆角罐体内且无 NaN
+        var physics = CadenoJarPhysics()
+        physics.corner = 30
+        physics.fillPacked(count: 45, radius: r40, width: 360, height: 292)
+        XCTAssertEqual(physics.balls.count, 45)
+        physics.poke(at: 180, y: 220)
+        physics.stir(at: 190, y: 210, vx: 320, vy: -180)
+        physics.blow(seconds: 0.4)
+        for _ in 0..<45 {
+            physics.step(1.0 / 60.0)
+        }
+        for ball in physics.balls {
+            XCTAssertFalse(ball.x.isNaN || ball.y.isNaN)
+            XCTAssertGreaterThanOrEqual(ball.x, ball.radius - 0.5)
+            XCTAssertLessThanOrEqual(ball.x, 360 - ball.radius + 0.5)
+            XCTAssertGreaterThanOrEqual(ball.y, ball.radius - 0.5)
+            XCTAssertLessThanOrEqual(ball.y, 292 - ball.radius + 0.5)
+        }
+    }
 }

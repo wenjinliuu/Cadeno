@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bot-bar-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF7F57"/>
+      <stop offset="100%" stop-color="#EF5F37"/>
+    </linearGradient>
+  </defs>
+  <rect x="148" y="641" width="728" height="154" rx="77.00" ry="77.00" fill="url(#bot-bar-grad)"/>
+</svg>

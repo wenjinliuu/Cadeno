@@ -36,14 +36,18 @@ struct SettingsScreen: View {
                         NavigationLink {
                             MonthlyTargetsView()
                         } label: {
-                            Label("每月基本工时", systemImage: "calendar.badge.clock")
+                            HStack(spacing: 12) {
+                                SettingsIcon(symbol: "calendar.badge.clock", tint: Palette.orange)
+                                Text("每月基本工时")
+                            }
                         }
                     }
                     NavigationLink {
                         BackupView()
                     } label: {
-                        HStack {
-                            Label("备份与恢复", systemImage: "arrow.up.arrow.down.circle")
+                        HStack(spacing: 12) {
+                            SettingsIcon(symbol: "arrow.up.arrow.down.circle.fill", tint: Palette.brandGreen)
+                            Text("备份与恢复")
                             if preferences.backupNeedsAttention {
                                 Spacer()
                                 Text("建议导出")
@@ -58,12 +62,15 @@ struct SettingsScreen: View {
                     NavigationLink {
                         AboutView()
                     } label: {
-                        Label("关于日律", systemImage: "info.circle")
+                        HStack(spacing: 12) {
+                            SettingsIcon(symbol: "info.circle.fill", tint: Palette.gray)
+                            Text("关于日律")
+                        }
                     }
                 }
             }
             .pageBackground()
-            .navigationTitle("设置与模块")
+            .navigationTitle("设置")
             .toolbar {
                 if showsDismiss {
                     ToolbarItem(placement: .confirmationAction) {
@@ -108,8 +115,9 @@ struct SettingsScreen: View {
             NavigationLink {
                 ModuleStoreView()
             } label: {
-                HStack {
-                    Label("模块商店与预设", systemImage: "square.grid.2x2.fill")
+                HStack(spacing: 12) {
+                    SettingsIcon(symbol: "square.grid.2x2.fill", tint: Palette.brandViolet)
+                    Text("模块商店与预设")
                     Spacer()
                     Text(document.enabledModules.scenePreset.title)
                         .font(.caption)
@@ -120,21 +128,30 @@ struct SettingsScreen: View {
                 NavigationLink {
                     CourseScheduleView()
                 } label: {
-                    Label("单双周课程表", systemImage: "graduationcap.fill")
+                    HStack(spacing: 12) {
+                        SettingsIcon(symbol: "graduationcap.fill", tint: Palette.purple)
+                        Text("单双周课程表")
+                    }
                 }
             }
             if document.enabledModules.menstrual {
                 NavigationLink {
                     MenstrualTrackerView()
                 } label: {
-                    Label("生理期与隐私设置", systemImage: "heart.circle.fill")
+                    HStack(spacing: 12) {
+                        SettingsIcon(symbol: "heart.circle.fill", tint: Palette.pink)
+                        Text("生理期与隐私设置")
+                    }
                 }
             }
             if document.enabledModules.recurringBills {
                 NavigationLink {
                     RecurringBillsView()
                 } label: {
-                    Label("周期耗材与账单", systemImage: "arrow.clockwise.circle.fill")
+                    HStack(spacing: 12) {
+                        SettingsIcon(symbol: "arrow.clockwise.circle.fill", tint: Palette.cyan)
+                        Text("周期耗材与账单")
+                    }
                 }
             }
         }
@@ -148,12 +165,18 @@ struct SettingsScreen: View {
                                  set: { enabled in
                                      withAnimation(.snappy(duration: 0.3)) { store.setShiftsEnabled(enabled) }
                                  })) {
-                Label("排班功能", systemImage: "arrow.triangle.2.circlepath")
+                HStack(spacing: 12) {
+                    SettingsIcon(symbol: "arrow.triangle.2.circlepath", tint: Palette.brandBlue)
+                    Text("排班功能")
+                }
             }
             NavigationLink {
                 RemindersView()
             } label: {
-                Label("提醒", systemImage: "bell.badge")
+                HStack(spacing: 12) {
+                    SettingsIcon(symbol: "bell.badge.fill", tint: Palette.brandCoral)
+                    Text("提醒")
+                }
             }
         } header: {
             Text("功能")

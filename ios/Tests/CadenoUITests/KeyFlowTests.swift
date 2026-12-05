@@ -1,6 +1,6 @@
 import XCTest
 
-/// 关键流程：守住 4+1 主架构（今日 / 日历 / 积攒 / 洞察 + 悬浮快捷胶囊）的核心路径与无障碍审计。
+/// 关键流程：守住 5 标签主架构（今日 / 日历 / 积攒 / 洞察 / 设置 + 悬浮液态玻璃速记胶囊）的核心路径与无障碍审计。
 /// 用 `--demo-data` 启动：App 加载完整示例节律数据，改动只在内存里，不读写用户数据。
 final class KeyFlowTests: XCTestCase {
 
@@ -17,10 +17,10 @@ final class KeyFlowTests: XCTestCase {
         app.launch()
     }
 
-    /// 四个主页面都能打开，每个页面各跑一遍无障碍审计。
+    /// 五个主页面（含底部「设置」）都能打开，每个页面各跑一遍无障碍审计。
     func testEveryMainTabOpens() {
         auditAccessibility(of: "今日")
-        for tab in ["日历", "积攒", "洞察", "今日"] {
+        for tab in ["日历", "积攒", "洞察", "设置", "今日"] {
             let button = app.tabBars.buttons[tab]
             XCTAssertTrue(button.waitForExistence(timeout: 10), "找不到标签：\(tab)")
             button.tap()
@@ -82,13 +82,22 @@ final class KeyFlowTests: XCTestCase {
         let created = app.staticTexts["CI 验收会"].firstMatch
         XCTAssertTrue(created.waitForExistence(timeout: 10), "保存后今日页没有出现这条日程")
 
-        // 2. 悬浮胶囊投一颗心情球
+        // 2. 悬浮胶囊投一颗心情笑脸球
         tapButton("打开快捷记录胶囊")
         tapButton("快捷心情")
         let dropButton = app.buttons["投入玻璃球罐"].firstMatch
         XCTAssertTrue(dropButton.waitForExistence(timeout: 10), "找不到「投入玻璃球罐」按钮")
         dropButton.tap()
         XCTAssertTrue(dropButton.waitForNonExistence(timeout: 10), "投入心情球后抽屉没有收起")
+    }
+
+    /// 积攒页统一玻璃罐支持合并大罐、拆分心情笑脸罐/习惯罐，以及摇一摇互动。
+    func testAccumulateJarMergeSplitAndShake() {
+        openTab("积攒")
+        tapButton("心情笑脸玻璃罐")
+        tapButton("全部习惯玻璃罐")
+        tapButton("全部合并玻璃罐")
+        tapButton("摇一摇玻璃罐")
     }
 
     // MARK: - 工具

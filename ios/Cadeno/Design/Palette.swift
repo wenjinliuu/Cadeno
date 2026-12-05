@@ -253,6 +253,13 @@ enum Tone {
 /// 走 `Tone` 那一套运算。两者不共用色值，这样改班次色不会连累系统控件。
 enum Palette {
 
+    // MARK: 品牌四色（与 App Icon 阶梯胶囊 + 紫色时间指针一一对应）
+
+    static let brandBlue = Color(hexString: "#2FA4FF")
+    static let brandGreen = Color(hexString: "#32D583")
+    static let brandCoral = Color(hexString: "#FF6F47")
+    static let brandViolet = Color(hexString: "#8B5CF6")
+
     // MARK: 语义色
 
     static let blue = Color(.systemBlue)

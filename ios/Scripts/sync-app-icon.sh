@@ -9,10 +9,9 @@ ASSET_DIR="$IOS_DIR/Cadeno/Resources/AppIcon.icon/Assets"
 mkdir -p "$ASSET_DIR"
 rm -f "$ASSET_DIR"/*.svg
 
-cp "$SOURCE_DIR/outer-blue.svg" "$ASSET_DIR/OuterBlue.svg"
-cp "$SOURCE_DIR/mid-green.svg" "$ASSET_DIR/MidGreen.svg"
-cp "$SOURCE_DIR/mid-amber.svg" "$ASSET_DIR/MidAmber.svg"
-cp "$SOURCE_DIR/inner-coral.svg" "$ASSET_DIR/InnerCoral.svg"
-cp "$SOURCE_DIR/inner-violet.svg" "$ASSET_DIR/InnerViolet.svg"
+cp "$SOURCE_DIR/bar-top.svg" "$ASSET_DIR/BarTop.svg"
+cp "$SOURCE_DIR/bar-mid.svg" "$ASSET_DIR/BarMid.svg"
+cp "$SOURCE_DIR/bar-bottom.svg" "$ASSET_DIR/BarBottom.svg"
+cp "$SOURCE_DIR/time-cursor.svg" "$ASSET_DIR/TimeCursor.svg"
 
-echo "Synced five 1024x1024 SVG layers into AppIcon.icon."
+echo "Synced four 1024x1024 SVG layers into AppIcon.icon."

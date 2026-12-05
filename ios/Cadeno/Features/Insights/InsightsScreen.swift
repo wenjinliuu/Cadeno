@@ -70,13 +70,6 @@ struct InsightsScreen: View {
                     }
                     .accessibilityLabel("生成分享海报")
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: onOpenSettings) {
-                        Image(systemName: "gearshape")
-                            .foregroundStyle(.primary)
-                    }
-                    .accessibilityLabel("设置与模块商店")
-                }
             }
             .sheet(isPresented: $isPosterPresented) {
                 SharePosterSheet()
@@ -96,10 +89,12 @@ struct InsightsScreen: View {
             } label: {
                 Image(systemName: "chevron.left")
                     .font(.footnote.weight(.bold))
-                    .frame(width: 32, height: 32)
-                    .background(Palette.card, in: Circle())
+                    .foregroundStyle(.primary)
+                    .frame(width: 36, height: 36)
+                    .glassCircle(interactive: true)
+                    .contentShape(Rectangle().inset(by: -4))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableIcon())
             .accessibilityLabel("上个月")
 
             Spacer()
@@ -113,10 +108,12 @@ struct InsightsScreen: View {
             } label: {
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.bold))
-                    .frame(width: 32, height: 32)
-                    .background(Palette.card, in: Circle())
+                    .foregroundStyle(.primary)
+                    .frame(width: 36, height: 36)
+                    .glassCircle(interactive: true)
+                    .contentShape(Rectangle().inset(by: -4))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableIcon())
             .accessibilityLabel("下个月")
         }
     }
@@ -286,9 +283,10 @@ struct InsightsScreen: View {
                                 showToast("已删除里程碑", symbol: "trash")
                             } label: {
                                 Image(systemName: "trash")
-                                    .font(.caption2)
-                                    .foregroundStyle(.tertiary)
-                                    .frame(width: 28, height: 28)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("删除里程碑")

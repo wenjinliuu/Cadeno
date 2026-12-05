@@ -151,7 +151,8 @@ struct TrackerDetailView: View {
                                     Image(systemName: "trash")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
-                                        .frame(width: 32, height: 32)
+                                        .frame(width: 44, height: 44)
+                                        .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel("删除这条记录")
@@ -362,7 +363,7 @@ struct TrackerEditorSheet: View {
                                     .background(iconName == sym ? Color(hexString: colorHex) : Palette.card, in: Circle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel(sym)
+                            .accessibilityLabel(SymbolNames.spoken(sym.replacingOccurrences(of: ".fill", with: "")))
                         }
                     }
                     .padding(.vertical, 4)

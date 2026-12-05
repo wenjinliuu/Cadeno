@@ -184,13 +184,6 @@ struct CalendarScreen: View {
             }
             .accessibilityLabel("回到今天")
         }
-        ToolbarItem(placement: .topBarTrailing) {
-            Button(action: onOpenSettings) {
-                Image(systemName: "gearshape")
-                    .foregroundStyle(.primary)
-            }
-            .accessibilityLabel("设置与模块商店")
-        }
     }
 
     // MARK: - 顶部多图层开关与置顶倒数日条
@@ -245,9 +238,10 @@ struct CalendarScreen: View {
                     .font(.caption2.weight(.semibold))
             }
             .foregroundStyle(active ? .white : .secondary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 11)
+            .frame(minHeight: 32)
             .background(active ? tint : Palette.card, in: Capsule())
+            .contentShape(Rectangle().inset(by: -6))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(title)图层，\(active ? "已开启" : "已隐藏")")
@@ -473,7 +467,7 @@ private struct DayPanel: View {
                 Button(action: onTimeline) {
                     Image(systemName: "calendar.day.timeline.left")
                         .font(.subheadline.weight(.semibold))
-                        .frame(width: 34, height: 34)
+                        .frame(width: 40, height: 40)
                         .background(Palette.inset, in: Circle())
                 }
                 .buttonStyle(.plain)
@@ -641,7 +635,7 @@ private struct DayPanel: View {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(dayMoods) { m in
                     HStack(spacing: 8) {
-                        Circle().fill(Color(hexString: m.mood.colorHex)).frame(width: 10, height: 10)
+                        MoodSmileyOrb(mood: m.mood, size: 20)
                         Text(m.mood.label).font(.caption.weight(.semibold))
                         if !m.note.isEmpty {
                             Text(m.note).font(.caption).foregroundStyle(.secondary).lineLimit(1)

@@ -1,57 +1,89 @@
 import SwiftUI
 
-/// Tab 3 · 积攒：上视觉容器（心情物理玻璃球罐 / 同心圆月度习惯环 / 主题玻璃罐）+ 下两列万能追踪器快捷卡片网格。
+/// Tab 3 · 积攒：
+/// 上半区为苹果纯原生液态玻璃大球罐（支持「全部合并大罐」与「心情笑脸 / 全部习惯 / 任一单个习惯」自由分合，
+/// 球径随球数动态缩放）并可一键切换「同心圆习惯环」；下半区为两列万能追踪器快捷卡片与情绪随手记。
 struct AccumulateScreen: View {
-    let onOpenSettings: () -> Void
+    var onOpenSettings: () -> Void = {}
 
     @Environment(ScheduleStore.self) private var store
     @Environment(\.showToast) private var showToast
 
-    @State private var heroTab: HeroVisual = .moodJar
-    @State private var selectedJarTrackerID: UUID?
+    @State private var heroMode: HeroMode = .glassJar
+    @State private var jarScope: JarFilterScope = .combined
+    @State private var jarPeriod: JarPeriod = .month
     @State private var sheet: AccumulateSheet?
 
-    enum HeroVisual: String, CaseIterable, Identifiable {
-        case moodJar = "心情罐"
+    enum HeroMode: String, CaseIterable, Identifiable {
+        case glassJar = "玻璃球罐"
         case habitRings = "习惯环"
-        case themeJar = "主题罐"
         var id: String { rawValue }
     }
 
     private var document: ScheduleDocument { store.document }
-    private var jarTrackers: [TrackerDefinition] {
-        let tagged = document.activeTrackers.filter(\.showAsGlassJar)
-        return tagged.isEmpty ? document.activeTrackers.filter { $0.mode == .counter || $0.mode == .timer } : tagged
+
+    private var periodDisplayLabel: String {
+        switch jarPeriod {
+        case .month: store.focusedMonthLabel
+        case .year: "\(store.focusedYear) 年"
+        case .all: "全部累计"
+        }
     }
 
-    private var activeThemeJarTracker: TrackerDefinition? {
-        if let id = selectedJarTrackerID, let t = jarTrackers.first(where: { $0.id == id }) { return t }
-        return jarTrackers.first
+    private var activeScopeTracker: TrackerDefinition? {
+        guard case let .tracker(id) = jarScope else { return nil }
+        return document.activeTrackers.first { $0.id == id }
+    }
+
+    private var effectiveScope: JarFilterScope {
+        switch jarScope {
+        case .combined:
+            if !document.enabledModules.moodJar && document.enabledModules.trackers { return .habitsOnly }
+            if document.enabledModules.moodJar && !document.enabledModules.trackers { return .moodOnly }
+            return .combined
+        case .moodOnly:
+            return document.enabledModules.moodJar ? .moodOnly : .habitsOnly
+        case .habitsOnly:
+            return document.enabledModules.trackers ? .habitsOnly : .moodOnly
+        case let .tracker(id):
+            return document.activeTrackers.contains(where: { $0.id == id }) ? .tracker(id) : .combined
+        }
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 14) {
-                    // 月份切换与主视觉模式切换
+                VStack(spacing: 16) {
+                    // 顶部时间维度与「玻璃球罐 / 习惯环」切换
                     headerControls
 
-                    // 上半区：可切换的主视觉容器（物理心情罐 / 同心圆习惯环 / 主题玻璃罐）
-                    heroVisualSection
+                    // 主视觉区
+                    if heroMode == .glassJar {
+                        unifiedJarSection
+                    } else {
+                        let tracks = TrackerEngine.habitRings(year: store.focusedYear, month: store.focusedMonth, document: document)
+                        ConcentricHabitRingsView(
+                            year: store.focusedYear,
+                            month: store.focusedMonth,
+                            tracks: tracks,
+                            todayKey: store.todayKey,
+                            onManage: { sheet = .templateLibrary }
+                        )
+                    }
 
                     // 下半区：两列万能追踪器快捷卡片网格
                     if document.enabledModules.trackers {
                         trackerGridSection
                     }
 
-                    // 当月心情随手记精选
+                    // 当月情绪随手记精选（配套矢量笑脸球）
                     if document.enabledModules.moodJar {
                         recentMoodsSection
                     }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 4)
-                .padding(.bottom, 96)
+                .padding(.bottom, 108)
             }
             .background(Palette.canvas)
             .navigationTitle("积攒")
@@ -63,13 +95,6 @@ struct AccumulateScreen: View {
                             .foregroundStyle(.primary)
                     }
                     .accessibilityLabel("添加追踪器或浏览模版库")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: onOpenSettings) {
-                        Image(systemName: "gearshape")
-                            .foregroundStyle(.primary)
-                    }
-                    .accessibilityLabel("设置与模块商店")
                 }
             }
             .sheet(item: $sheet) { item in
@@ -87,137 +112,233 @@ struct AccumulateScreen: View {
         }
     }
 
-    // MARK: - 顶部月份与视觉切换条
+    // MARK: - 顶部时间控制与视觉切换
 
     private var headerControls: some View {
         VStack(spacing: 10) {
-            HStack {
-                Button {
-                    withAnimation(.snappy(duration: 0.25)) { store.changeMonth(by: -1) }
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.footnote.weight(.bold))
-                        .frame(width: 32, height: 32)
-                        .background(Palette.card, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("上个月")
-
-                Spacer()
-                Text(store.focusedMonthLabel)
-                    .font(.headline.monospacedDigit())
-                    .contentTransition(.numericText(value: Double(store.focusedIndex)))
-                Spacer()
-
-                Button {
-                    withAnimation(.snappy(duration: 0.25)) { store.changeMonth(by: 1) }
-                } label: {
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.bold))
-                        .frame(width: 32, height: 32)
-                        .background(Palette.card, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("下个月")
-            }
-
-            Picker("视觉视图", selection: $heroTab.animation(.snappy(duration: 0.28))) {
-                ForEach(HeroVisual.allCases) { tab in
+            Picker("视觉视图", selection: $heroMode.animation(.snappy(duration: 0.28))) {
+                ForEach(HeroMode.allCases) { tab in
                     Text(tab.rawValue).tag(tab)
                 }
             }
             .pickerStyle(.segmented)
+
+            HStack(spacing: 8) {
+                if heroMode == .habitRings || jarPeriod == .month {
+                    HStack(spacing: 6) {
+                        Button {
+                            withAnimation(.snappy(duration: 0.25)) { store.changeMonth(by: -1) }
+                        } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 34, height: 34)
+                                .glassCircle(interactive: true)
+                                .contentShape(Rectangle().inset(by: -5))
+                        }
+                        .buttonStyle(PressableIcon())
+                        .accessibilityLabel("上个月")
+
+                        Text(store.focusedMonthLabel)
+                            .font(.subheadline.weight(.bold).monospacedDigit())
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                            .contentTransition(.numericText(value: Double(store.focusedIndex)))
+
+                        Button {
+                            withAnimation(.snappy(duration: 0.25)) { store.changeMonth(by: 1) }
+                        } label: {
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 34, height: 34)
+                                .glassCircle(interactive: true)
+                                .contentShape(Rectangle().inset(by: -5))
+                        }
+                        .buttonStyle(PressableIcon())
+                        .accessibilityLabel("下个月")
+                    }
+                } else {
+                    Text(periodDisplayLabel)
+                        .font(.subheadline.weight(.bold).monospacedDigit())
+                        .padding(.leading, 2)
+                }
+
+                Spacer(minLength: 4)
+
+                if heroMode == .glassJar {
+                    Picker("周期范围", selection: $jarPeriod.animation(.snappy(duration: 0.24))) {
+                        ForEach(JarPeriod.allCases) { period in
+                            Text(period.rawValue).tag(period)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 152)
+                }
+            }
         }
     }
 
-    // MARK: - 上半区：物理玻璃罐与同心圆习惯环
+    // MARK: - 合并 / 拆分玻璃球罐主区
 
-    @ViewBuilder
-    private var heroVisualSection: some View {
-        switch heroTab {
-        case .moodJar:
-            let monthMoments = document.moodMoments.filter { $0.dateKey.hasPrefix(store.focusedMonthKey) }
-            let marbles = monthMoments.map { moment in
-                JarMarble(id: moment.id.uuidString,
-                          colorHex: moment.mood.colorHex,
-                          highlightHex: moment.mood.highlightHex,
-                          symbol: moment.mood.symbol,
-                          label: moment.mood.shortLabel)
-            }
+    private var unifiedJarSection: some View {
+        let scope = effectiveScope
+        let jarData = CadenoJarBuilder.build(
+            document: document,
+            scope: scope,
+            period: jarPeriod,
+            focusedMonthKey: store.focusedMonthKey,
+            focusedYear: store.focusedYear
+        )
+
+        return VStack(spacing: 12) {
+            // 合并 / 分开胶囊切换条：全部合并 · 心情笑脸 · 全部习惯 · 各个独立习惯罐
+            jarScopeStrip(activeScope: scope)
+
+            // 全宽透明苹果原生液态玻璃球罐（无灰卡背景，直出纯白/纯黑画布）
             PhysicsGlassJarView(
-                title: "心情玻璃球罐",
-                subtitle: monthMoments.isEmpty
-                    ? "本月还没有投入心情球"
-                    : "本月已积攒 \(monthMoments.count) 颗心情球 · 轻点轻晃罐身",
-                marbles: marbles,
-                emptyHint: "投下这个月的第一颗心情球，\n看它在玻璃罐里自由碰撞吧",
-                accentColor: Palette.orange,
-                actionLabel: "投一颗球",
-                onAction: { sheet = .dropMood }
+                jar: jarData,
+                periodLabel: periodDisplayLabel,
+                scopeTitle: scopeTitle(for: scope),
+                emptyHint: scopeEmptyHint(for: scope),
+                accentColor: scopeAccent(for: scope),
+                actionLabel: scopeActionLabel(for: scope),
+                onAction: { triggerJarPrimaryAction(for: scope) }
             )
+        }
+    }
 
-        case .habitRings:
-            let tracks = TrackerEngine.habitRings(year: store.focusedYear, month: store.focusedMonth, document: document)
-            ConcentricHabitRingsView(
-                year: store.focusedYear,
-                month: store.focusedMonth,
-                tracks: tracks,
-                todayKey: store.todayKey,
-                onManage: { sheet = .templateLibrary }
-            )
+    private func jarScopeStrip(activeScope: JarFilterScope) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            GlassGroup(spacing: 8) {
+                HStack(spacing: 8) {
+                    if document.enabledModules.moodJar && document.enabledModules.trackers {
+                        scopeChip(
+                            title: "全部合并",
+                            symbol: "sparkles",
+                            tint: Palette.brandViolet,
+                            selected: activeScope == .combined
+                        ) {
+                            jarScope = .combined
+                        }
+                    }
 
-        case .themeJar:
-            VStack(spacing: 10) {
-                if !jarTrackers.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(jarTrackers) { tracker in
-                                let active = activeThemeJarTracker?.id == tracker.id
-                                let tint = Color(hexString: tracker.colorHex)
-                                Button {
-                                    withAnimation(.snappy(duration: 0.22)) { selectedJarTrackerID = tracker.id }
-                                } label: {
-                                    HStack(spacing: 5) {
-                                        Image(systemName: tracker.iconName).font(.caption2.weight(.bold))
-                                        Text("\(tracker.name)罐").font(.caption.weight(.semibold))
-                                    }
-                                    .foregroundStyle(active ? .white : .primary)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 6)
-                                    .background(active ? tint : Palette.card, in: Capsule())
-                                }
-                                .buttonStyle(.plain)
+                    if document.enabledModules.moodJar {
+                        scopeChip(
+                            title: "心情笑脸",
+                            symbol: "face.smiling.inverse",
+                            tint: Palette.orange,
+                            selected: activeScope == .moodOnly
+                        ) {
+                            jarScope = .moodOnly
+                        }
+                    }
+
+                    if document.enabledModules.trackers {
+                        scopeChip(
+                            title: "全部习惯",
+                            symbol: "bolt.fill",
+                            tint: Palette.brandGreen,
+                            selected: activeScope == .habitsOnly
+                        ) {
+                            jarScope = .habitsOnly
+                        }
+
+                        ForEach(document.activeTrackers) { tracker in
+                            scopeChip(
+                                title: tracker.name,
+                                symbol: tracker.iconName,
+                                tint: Color(hexString: tracker.colorHex),
+                                selected: activeScope == .tracker(tracker.id)
+                            ) {
+                                jarScope = .tracker(tracker.id)
                             }
                         }
                     }
                 }
+                .padding(.vertical, 2)
+            }
+        }
+    }
 
-                if let tracker = activeThemeJarTracker {
-                    let yearLogs = TrackerEngine.logs(for: tracker.id, inYear: store.focusedYear, in: document.trackerLogs)
-                    let totalCost = yearLogs.compactMap(\.costAmount).reduce(0, +)
-                    let marbles = yearLogs.map { log in
-                        JarMarble(id: log.id.uuidString,
-                                  colorHex: tracker.colorHex,
-                                  highlightHex: ColorMath.at(tracker.colorHex, lightness: 0.88),
-                                  symbol: tracker.iconName,
-                                  label: tracker.name)
-                    }
-                    let costNote = totalCost > 0 ? String(format: " · 累计 ¥%.0f", totalCost) : ""
-                    PhysicsGlassJarView(
-                        title: "\(store.focusedYear) 年度\(tracker.name)罐",
-                        subtitle: "今年已积攒 \(yearLogs.count) 次\(costNote)",
-                        marbles: marbles,
-                        emptyHint: "每一次「\(tracker.name)」都会化作一颗彩球\n落进专属玻璃罐",
-                        accentColor: Color(hexString: tracker.colorHex),
-                        actionLabel: "记一笔",
-                        onAction: {
-                            if tracker.mode == .timer {
-                                sheet = .timer(tracker.id)
-                            } else {
-                                sheet = .logTracker(tracker)
-                            }
-                        }
-                    )
+    private func scopeChip(title: String, symbol: String, tint: Color, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation(.snappy(duration: 0.24)) { action() }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: symbol)
+                    .font(.caption2.weight(.bold))
+                Text(title)
+                    .font(.caption.weight(.semibold))
+            }
+            .foregroundStyle(selected ? .white : .primary)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 36)
+            .background(selected ? AnyShapeStyle(tint) : AnyShapeStyle(Palette.card), in: Capsule())
+            .contentShape(Rectangle().inset(by: -4))
+        }
+        .buttonStyle(PressableIcon())
+        .accessibilityLabel("\(title)玻璃罐")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func scopeTitle(for scope: JarFilterScope) -> String {
+        switch scope {
+        case .combined: "综合玻璃罐"
+        case .moodOnly: "心情笑脸罐"
+        case .habitsOnly: "习惯总罐"
+        case let .tracker(id):
+            if let t = document.tracker(id) { return "\(t.name)罐" }
+            return "主题罐"
+        }
+    }
+
+    private func scopeEmptyHint(for scope: JarFilterScope) -> String {
+        switch scope {
+        case .combined: "投一颗心情笑脸球或完成一次习惯打卡，\n看它们落进你的透明玻璃罐"
+        case .moodOnly: "投下这个阶段的第一颗笑脸心情球，\n记录此刻情绪色彩"
+        case .habitsOnly: "每一次打卡、运动、专注或喝奶茶，\n都会化作一颗彩球落进玻璃罐"
+        case let .tracker(id):
+            let name = document.tracker(id)?.name ?? "习惯"
+            return "每一次「\(name)」都会化作一颗彩球\n装进专属玻璃罐"
+        }
+    }
+
+    private func scopeAccent(for scope: JarFilterScope) -> Color {
+        switch scope {
+        case .combined: Palette.brandViolet
+        case .moodOnly: Palette.orange
+        case .habitsOnly: Palette.brandGreen
+        case let .tracker(id):
+            if let t = document.tracker(id) { return Color(hexString: t.colorHex) }
+            return Palette.brandBlue
+        }
+    }
+
+    private func scopeActionLabel(for scope: JarFilterScope) -> String {
+        switch scope {
+        case .combined, .moodOnly: "投笑脸"
+        case .habitsOnly: "记习惯"
+        case .tracker: "记一笔"
+        }
+    }
+
+    private func triggerJarPrimaryAction(for scope: JarFilterScope) {
+        switch scope {
+        case .combined, .moodOnly:
+            sheet = .dropMood
+        case .habitsOnly:
+            if let first = document.activeTrackers.first {
+                triggerCardAction(first)
+            } else {
+                sheet = .templateLibrary
+            }
+        case let .tracker(id):
+            if let tracker = document.tracker(id) {
+                if tracker.mode == .timer {
+                    sheet = .timer(tracker.id)
+                } else {
+                    sheet = .logTracker(tracker)
                 }
             }
         }
@@ -235,10 +356,11 @@ struct AccumulateScreen: View {
                 } label: {
                     Label("模版库", systemImage: "plus")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(Palette.blue)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Palette.blue.opacity(0.12), in: Capsule())
+                        .foregroundStyle(Palette.brandBlue)
+                        .padding(.horizontal, 11)
+                        .frame(minHeight: 32)
+                        .background(Palette.brandBlue.opacity(0.12), in: Capsule())
+                        .contentShape(Rectangle().inset(by: -6))
                 }
                 .buttonStyle(.plain)
             }
@@ -264,11 +386,7 @@ struct AccumulateScreen: View {
             } label: {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Image(systemName: tracker.iconName)
-                            .font(.subheadline.weight(.bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 32, height: 32)
-                            .background(tint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        TrackerOrbView(colorHex: tracker.colorHex, symbol: tracker.iconName, size: 34)
                         Spacer()
                         Image(systemName: "chevron.right")
                             .font(.caption2.weight(.semibold))
@@ -295,7 +413,7 @@ struct AccumulateScreen: View {
             }
             .buttonStyle(.plain)
 
-            // 底部一键操作按钮
+            // 底部一键操作按钮（40pt 高度 + 宽松热区，舒适防误触）
             Button {
                 triggerCardAction(tracker)
             } label: {
@@ -307,10 +425,10 @@ struct AccumulateScreen: View {
                 }
                 .foregroundStyle(todayDone && tracker.mode == .check ? .white : tint)
                 .frame(maxWidth: .infinity)
-                .frame(height: 34)
+                .frame(height: 38)
                 .background(
                     (todayDone && tracker.mode == .check) ? tint : tint.opacity(0.14),
-                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    in: RoundedRectangle(cornerRadius: 11, style: .continuous)
                 )
             }
             .buttonStyle(.plain)
@@ -356,13 +474,13 @@ struct AccumulateScreen: View {
         switch tracker.mode {
         case .check:
             let done = store.toggleCheckTracker(tracker)
-            showToast(done ? "\(tracker.name) 已打卡" : "已撤销今日打卡", symbol: tracker.iconName)
+            showToast(done ? "\(tracker.name) 已打卡并入罐" : "已撤销今日打卡", symbol: tracker.iconName)
         case .counter:
             if tracker.enableCostField || !tracker.presetTags.isEmpty {
                 sheet = .logTracker(tracker)
             } else {
                 store.quickIncrementTracker(tracker)
-                showToast("\(tracker.name) +1", symbol: tracker.iconName)
+                showToast("\(tracker.name) +1 已入罐", symbol: tracker.iconName)
             }
         case .timer:
             sheet = .timer(tracker.id)
@@ -373,7 +491,7 @@ struct AccumulateScreen: View {
         }
     }
 
-    // MARK: - 本月心情随手记列表
+    // MARK: - 本月情绪随手记列表
 
     private var recentMoodsSection: some View {
         let monthMoments = document.moodMoments.filter { $0.dateKey.hasPrefix(store.focusedMonthKey) }
@@ -382,9 +500,13 @@ struct AccumulateScreen: View {
                 Text("本月情绪随手记").font(.headline)
                 Spacer()
                 Button { sheet = .dropMood } label: {
-                    Text("+ 记一刻")
+                    Label("记一刻", systemImage: "plus")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(Palette.orange)
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 32)
+                        .background(Palette.orange.opacity(0.12), in: Capsule())
+                        .contentShape(Rectangle().inset(by: -6))
                 }
                 .buttonStyle(.plain)
             }
@@ -395,15 +517,8 @@ struct AccumulateScreen: View {
                     .padding(.vertical, 6)
             } else {
                 ForEach(monthMoments.prefix(8)) { moment in
-                    HStack(alignment: .top, spacing: 10) {
-                        Circle()
-                            .fill(Color(hexString: moment.mood.colorHex))
-                            .frame(width: 28, height: 28)
-                            .overlay {
-                                Image(systemName: moment.mood.symbol)
-                                    .font(.caption2.weight(.bold))
-                                    .foregroundStyle(.white)
-                            }
+                    HStack(alignment: .center, spacing: 10) {
+                        MoodSmileyOrb(mood: moment.mood, size: 32)
                         VStack(alignment: .leading, spacing: 3) {
                             HStack(spacing: 6) {
                                 Text(moment.mood.label).font(.subheadline.weight(.semibold))
@@ -425,16 +540,20 @@ struct AccumulateScreen: View {
                         Spacer()
                         Button(role: .destructive) {
                             store.deleteMoodMoment(id: moment.id)
+                            showToast("已删除心情记录", symbol: "trash")
                         } label: {
                             Image(systemName: "trash")
-                                .font(.caption2)
-                                .foregroundStyle(.tertiary)
-                                .frame(width: 28, height: 28)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("删除心情记录")
                     }
-                    .padding(10)
+                    .padding(.leading, 10)
+                    .padding(.trailing, 2)
+                    .padding(.vertical, 6)
                     .background(Palette.inset, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
             }
