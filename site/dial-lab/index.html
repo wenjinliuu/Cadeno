@@ -1,0 +1,2962 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>日律 · Cadeno — 24h 表盘交互设计工作台</title>
+  <style>
+    :root {
+      --bg: #f5f6fa;
+      --surface: #ffffff;
+      --surface-soft: #f0f2f7;
+      --ink: #111420;
+      --ink-2: #52596e;
+      --ink-3: #8c93a8;
+      --line: rgba(17, 20, 32, 0.08);
+      --brand-blue: #2FA4FF;
+      --brand-green: #32D583;
+      --brand-coral: #FF6F47;
+      --brand-violet: #8B5CF6;
+      --brand-amber: #FFB020;
+      --brand-pink: #FF6B8A;
+      --radius-xl: 24px;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --shadow-sm: 0 2px 10px rgba(17, 20, 32, 0.04);
+      --shadow-md: 0 12px 36px rgba(17, 20, 32, 0.08);
+      --shadow-phone: 0 28px 70px rgba(17, 20, 32, 0.16), 0 0 0 1px rgba(17, 20, 32, 0.08);
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-round: ui-rounded, "SF Pro Rounded", -apple-system, "PingFang SC", sans-serif;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html { scroll-behavior: smooth; }
+    #prototype, .section-block { scroll-margin-top: 72px; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9em;
+      padding: 1px 5px;
+      border-radius: 6px;
+      background: rgba(17, 20, 32, 0.06);
+      color: var(--ink);
+    }
+
+    /* Sticky Header */
+    .studio-nav {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(245, 246, 250, 0.84);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid var(--line);
+    }
+    .studio-nav-inner {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--ink);
+    }
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      box-shadow: 0 3px 10px rgba(139, 92, 246, 0.18), 0 0 0 1px rgba(17, 20, 32, 0.06);
+      flex-shrink: 0;
+    }
+    .brand-title {
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+    .brand-sub {
+      font-size: 11px;
+      color: var(--ink-3);
+      display: block;
+      margin-top: -2px;
+    }
+    .nav-pills {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      max-width: 100%;
+      padding-bottom: 2px;
+    }
+    .nav-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-2);
+      text-decoration: none;
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid var(--line);
+      white-space: nowrap;
+      transition: all 0.18s ease;
+    }
+    .nav-pill:hover {
+      background: #fff;
+      color: var(--ink);
+      border-color: rgba(139, 92, 246, 0.35);
+    }
+    .nav-pill.primary {
+      background: var(--brand-violet);
+      color: #fff;
+      border-color: transparent;
+    }
+
+    /* Main container */
+    .wrap {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 20px 18px 80px;
+    }
+
+    /* Intro strip */
+    .intro-banner {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-xl);
+      padding: 18px 22px;
+      margin-bottom: 22px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .intro-banner h1 {
+      margin: 0 0 4px;
+      font-size: 20px;
+      letter-spacing: -0.02em;
+    }
+    .intro-banner p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--ink-2);
+      max-width: 760px;
+    }
+    .gesture-badges {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .g-badge {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      color: var(--ink-2);
+    }
+    .g-badge b { color: var(--brand-violet); }
+
+    /* Hero Workbench Grid */
+    .workbench {
+      display: grid;
+      grid-template-columns: 406px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .workbench {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* iPhone Mockup */
+    .phone-stage {
+      position: sticky;
+      top: 70px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    @media (max-width: 960px) {
+      .phone-stage { position: static; }
+    }
+    .phone-shell {
+      width: 392px;
+      max-width: 100%;
+      border-radius: 50px;
+      padding: 11px;
+      background: linear-gradient(145deg, #272b38, #141722);
+      box-shadow: var(--shadow-phone);
+      position: relative;
+    }
+    .phone-screen {
+      width: 100%;
+      min-height: 752px;
+      border-radius: 40px;
+      background: var(--p-canvas, #ffffff);
+      color: var(--p-ink, #111420);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: background 0.35s ease, color 0.35s ease;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .phone-screen.paper-tex {
+      background-image:
+        radial-gradient(rgba(120, 95, 65, 0.045) 1px, transparent 0),
+        linear-gradient(180deg, #faf6ee 0%, #f5efe3 100%);
+      background-size: 16px 16px, 100% 100%;
+    }
+    .phone-statusbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 26px 6px;
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      position: relative;
+    }
+    .dynamic-island {
+      width: 106px;
+      height: 28px;
+      border-radius: 999px;
+      background: #07080b;
+      position: absolute;
+      left: 50%;
+      top: 10px;
+      transform: translateX(-50%);
+    }
+    .phone-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 18px 4px;
+    }
+    .date-head {
+      font-family: var(--font-round);
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+    .date-sub {
+      font-size: 11px;
+      color: var(--p-ink-2, #6b7280);
+      font-weight: 500;
+    }
+    .top-glass-group {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px 5px;
+      border-radius: 999px;
+      background: var(--p-glass, rgba(255, 255, 255, 0.72));
+      border: 1px solid var(--p-glass-border, rgba(17, 20, 32, 0.08));
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
+      backdrop-filter: blur(12px);
+    }
+    .top-icon-btn {
+      width: 32px;
+      height: 30px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      color: var(--p-ink, #111420);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.14s ease, background 0.14s ease;
+    }
+    .top-icon-btn:hover { background: rgba(128, 128, 140, 0.12); }
+    .top-icon-btn:active { transform: scale(0.9); }
+
+    /* Multi-day / All-day ribbon above dial */
+    .allday-strip {
+      display: flex;
+      gap: 6px;
+      padding: 4px 18px 2px;
+      overflow-x: auto;
+      min-height: 24px;
+      scrollbar-width: none;
+    }
+    .allday-strip::-webkit-scrollbar { display: none; }
+    .allday-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 650;
+      white-space: nowrap;
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+
+    /* Dial Stage — square frame with 4 corner complications hugging the circle! */
+    .dial-stage {
+      position: relative;
+      width: 344px;
+      height: 344px;
+      margin: 4px auto 2px;
+      flex-shrink: 0;
+      touch-action: none;
+    }
+    @media (max-width: 420px) {
+      .phone-shell { width: 100%; border-radius: 36px; padding: 8px; }
+      .phone-screen { border-radius: 28px; }
+      .dial-stage { width: 320px; height: 320px; }
+    }
+    .dial-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+    }
+
+    /* 4 Corner Complications hugging the circle */
+    .corner-slot {
+      position: absolute;
+      z-index: 8;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 16px;
+      background: var(--p-glass, rgba(255, 255, 255, 0.82));
+      border: 1px solid var(--p-glass-border, rgba(17, 20, 32, 0.08));
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: var(--p-ink, #111420);
+      font-family: var(--font);
+      transition: transform 0.16s cubic-bezier(.2,.8,.2,1), opacity 0.2s ease, border-color 0.2s ease;
+      max-width: 124px;
+    }
+    .corner-slot:hover { transform: scale(1.03); border-color: rgba(139, 92, 246, 0.35); }
+    .corner-slot:active { transform: scale(0.94); }
+    .corner-slot.tl { top: 2px; left: 2px; border-bottom-right-radius: 20px; }
+    .corner-slot.tr { top: 2px; right: 2px; border-bottom-left-radius: 20px; }
+    .corner-slot.bl { bottom: 2px; left: 2px; border-top-right-radius: 20px; }
+    .corner-slot.br { bottom: 2px; right: 2px; border-top-left-radius: 20px; }
+
+    .corner-slot.style-arc {
+      background: transparent;
+      border-color: transparent;
+      box-shadow: none;
+      backdrop-filter: none;
+      padding: 4px 6px;
+    }
+    .corner-slot.style-arc:hover {
+      background: var(--p-glass, rgba(255,255,255,0.65));
+      border-color: var(--p-glass-border, rgba(0,0,0,0.08));
+    }
+    .corner-slot.hidden-slot {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.85);
+    }
+    .c-text {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      line-height: 1.15;
+      overflow: hidden;
+    }
+    .c-text.right { align-items: flex-end; }
+    .c-label {
+      font-size: 9.5px;
+      font-weight: 700;
+      opacity: 0.65;
+      white-space: nowrap;
+    }
+    .c-val {
+      font-size: 11px;
+      font-weight: 750;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 78px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Dial Center Readout */
+    .dial-center {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 128px;
+      height: 128px;
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      pointer-events: auto;
+      cursor: pointer;
+      z-index: 6;
+      padding: 8px;
+    }
+    .center-eyebrow {
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--p-ink-2, #6b7280);
+      margin-bottom: 1px;
+      max-width: 112px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .center-clock {
+      font-family: var(--font-round);
+      font-size: 31px;
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+    }
+    .center-next {
+      margin-top: 3px;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      max-width: 118px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      background: rgba(50, 213, 131, 0.14);
+      color: #169c59;
+    }
+    .dark-theme .center-next { color: #5ef0a5; background: rgba(50, 213, 131, 0.2); }
+    .center-sub {
+      margin-top: 3px;
+      font-size: 9.5px;
+      color: var(--p-ink-3, #8c93a8);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Dynamic Floating Bar under dial */
+    .dial-bar-slot {
+      padding: 6px 16px 8px;
+      min-height: 52px;
+      display: flex;
+      align-items: center;
+    }
+    .legend-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .legend-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 650;
+      background: var(--p-card, #f3f3f6);
+      color: var(--p-ink, #111420);
+      border: 1px solid transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.16s ease;
+    }
+    .legend-pill.active {
+      color: #fff;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .inspector-card {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 18px;
+      background: var(--p-glass, rgba(246, 247, 251, 0.92));
+      border: 1px solid var(--p-glass-border, rgba(17, 20, 32, 0.09));
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+      backdrop-filter: blur(16px);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      animation: popUp 0.18s cubic-bezier(.2,.8,.2,1);
+    }
+    @keyframes popUp {
+      from { opacity: 0; transform: translateY(6px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .insp-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .insp-title {
+      font-size: 12.5px;
+      font-weight: 750;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .insp-time {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--p-ink-2, #6b7280);
+      font-variant-numeric: tabular-nums;
+    }
+    .insp-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .mini-btn {
+      border: none;
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--p-card, #e9ecf2);
+      color: var(--p-ink, #111420);
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    .mini-btn:active { transform: scale(0.93); }
+    .mini-btn.accent { color: #fff; background: var(--brand-violet); }
+    .mini-btn.coral { color: #fff; background: var(--brand-coral); }
+    .mini-btn.green { color: #12834a; background: rgba(50, 213, 131, 0.16); }
+    .mini-btn.danger { color: #d92d20; background: rgba(217, 45, 32, 0.11); }
+
+    /* Compact Agenda Preview inside phone */
+    .phone-list-card {
+      margin: 4px 16px 12px;
+      padding: 12px;
+      border-radius: 20px;
+      background: var(--p-card, #f3f3f6);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .phone-list-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      font-weight: 750;
+      margin-bottom: 2px;
+    }
+    .evt-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: 12px;
+      background: var(--p-inset, #ffffff);
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+      border: 1px solid transparent;
+    }
+    .evt-row.selected {
+      border-color: var(--brand-violet);
+      box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.15);
+    }
+    .evt-row.done { opacity: 0.55; }
+    .evt-row.done .evt-name { text-decoration: line-through; }
+    .evt-bar { width: 3.5px; height: 24px; border-radius: 4px; flex-shrink: 0; }
+    .evt-meta { flex: 1; min-width: 0; }
+    .evt-name {
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .evt-tag {
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: rgba(139, 92, 246, 0.12);
+      color: var(--brand-violet);
+    }
+    .evt-sub {
+      font-size: 10px;
+      color: var(--p-ink-2, #6b7280);
+      font-variant-numeric: tabular-nums;
+    }
+    .evt-check {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 1.8px solid currentColor;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      flex-shrink: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    /* Native 5-tab floating Liquid Glass Tab Bar */
+    .phone-tabbar {
+      margin: auto 14px 12px;
+      padding: 6px 8px;
+      border-radius: 999px;
+      background: var(--p-glass, rgba(255, 255, 255, 0.86));
+      border: 1px solid var(--p-glass-border, rgba(17, 20, 32, 0.08));
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.09);
+      backdrop-filter: blur(20px);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 2px;
+    }
+    .tab-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+      padding: 5px 2px;
+      border-radius: 999px;
+      font-size: 9.5px;
+      font-weight: 650;
+      color: var(--p-ink-2, #6b7280);
+    }
+    .tab-item.active {
+      background: rgba(47, 164, 255, 0.12);
+      color: var(--brand-blue);
+    }
+    .tab-ico { font-size: 15px; line-height: 1.1; }
+
+    /* In-phone Popover & Compact Sheet overlays */
+    .phone-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 25;
+      background: rgba(15, 18, 28, 0.16);
+      backdrop-filter: blur(2px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .phone-backdrop.open { display: flex; }
+    .phone-backdrop.popover-mode {
+      background: rgba(15, 18, 28, 0.06);
+      backdrop-filter: none;
+      align-items: flex-start;
+    }
+    #phoneOverlayContent {
+      width: 100%;
+      pointer-events: none;
+    }
+    .inphone-popover {
+      pointer-events: auto;
+      margin: 120px 16px 0;
+      width: calc(100% - 32px);
+      border-radius: 22px;
+      background: var(--p-glass-solid, rgba(255, 255, 255, 0.96));
+      border: 1px solid var(--p-glass-border, rgba(17, 20, 32, 0.1));
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.18);
+      backdrop-filter: blur(22px);
+      padding: 14px;
+      color: var(--p-ink, #111420);
+      animation: popUp 0.18s cubic-bezier(.2,.8,.2,1);
+    }
+    .inphone-compact-sheet {
+      pointer-events: auto;
+      margin: 0 10px 12px;
+      width: calc(100% - 20px);
+      border-radius: 28px;
+      background: var(--p-glass-solid, #ffffff);
+      border: 1px solid var(--p-glass-border, rgba(17, 20, 32, 0.08));
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.24);
+      padding: 12px 16px 16px;
+      color: var(--p-ink, #111420);
+      animation: slideUp 0.22s cubic-bezier(.2,.8,.2,1);
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(28px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .sheet-grabber {
+      width: 36px;
+      height: 4px;
+      border-radius: 99px;
+      background: rgba(128, 134, 150, 0.35);
+      margin: 0 auto 10px;
+    }
+    .phone-toast {
+      position: absolute;
+      left: 50%;
+      bottom: 76px;
+      transform: translateX(-50%) translateY(12px);
+      z-index: 40;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(20, 24, 36, 0.88);
+      color: #fff;
+      font-size: 11.5px;
+      font-weight: 650;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: all 0.22s ease;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+    }
+    .phone-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Controls Console */
+    .console {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-xl);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-sm);
+    }
+    .panel-title {
+      font-size: 13.5px;
+      font-weight: 750;
+      margin: 0 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .panel-hint {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--ink-3);
+    }
+
+    /* Segmented & Choice Cards */
+    .scheme-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    @media (max-width: 640px) {
+      .scheme-grid { grid-template-columns: 1fr; }
+    }
+    .choice-card {
+      border: 1.5px solid var(--line);
+      border-radius: 16px;
+      padding: 11px 12px;
+      background: var(--surface-soft);
+      cursor: pointer;
+      text-align: left;
+      font-family: var(--font);
+      transition: all 0.16s ease;
+      position: relative;
+    }
+    .choice-card:hover { background: #fff; border-color: rgba(139, 92, 246, 0.35); }
+    .choice-card.active {
+      background: rgba(139, 92, 246, 0.07);
+      border-color: var(--brand-violet);
+      box-shadow: 0 4px 16px rgba(139, 92, 246, 0.12);
+    }
+    .choice-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: 13px;
+      font-weight: 750;
+      color: var(--ink);
+      margin-bottom: 3px;
+    }
+    .rec-tag {
+      font-size: 9.5px;
+      font-weight: 750;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--brand-violet);
+      color: #fff;
+    }
+    .pro-tag {
+      font-size: 9px;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: linear-gradient(135deg, #FFB020, #FF6F47);
+      color: #fff;
+    }
+    .free-tag {
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: rgba(50, 213, 131, 0.16);
+      color: #12834a;
+    }
+    .choice-desc {
+      font-size: 11.5px;
+      color: var(--ink-2);
+      line-height: 1.4;
+    }
+
+    .pill-group {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .ctrl-pill {
+      border: 1px solid var(--line);
+      background: var(--surface-soft);
+      color: var(--ink-2);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 650;
+      cursor: pointer;
+      font-family: var(--font);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+    .ctrl-pill:hover { background: #fff; color: var(--ink); }
+    .ctrl-pill.active {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
+    }
+    .ctrl-pill.violet.active {
+      background: var(--brand-violet);
+      border-color: var(--brand-violet);
+    }
+    .ctrl-pill.action {
+      background: #fff;
+      color: var(--ink);
+      border-color: rgba(17, 20, 32, 0.14);
+    }
+    .ctrl-pill.action:hover {
+      border-color: var(--brand-violet);
+      color: var(--brand-violet);
+    }
+
+    /* Skin Swatches */
+    .skin-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    @media (max-width: 560px) {
+      .skin-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .skin-card {
+      border: 1.5px solid var(--line);
+      border-radius: 14px;
+      padding: 9px 10px;
+      background: var(--surface-soft);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-family: var(--font);
+      text-align: left;
+      transition: all 0.16s ease;
+    }
+    .skin-card.active {
+      border-color: var(--brand-violet);
+      background: #fff;
+      box-shadow: 0 4px 12px rgba(139, 92, 246, 0.12);
+    }
+    .skin-swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 1.5px solid rgba(0,0,0,0.08);
+    }
+    .skin-name { font-size: 12px; font-weight: 700; display: block; line-height: 1.2; }
+
+    /* Insight Note Box */
+    .rationale-box {
+      margin-top: 10px;
+      padding: 11px 13px;
+      border-radius: 14px;
+      background: rgba(47, 164, 255, 0.06);
+      border: 1px solid rgba(47, 164, 255, 0.18);
+      font-size: 12px;
+      color: var(--ink-2);
+      line-height: 1.55;
+    }
+    .rationale-box strong { color: var(--ink); }
+
+    /* Sections */
+    .section-block {
+      margin-top: 42px;
+    }
+    .section-head {
+      margin-bottom: 16px;
+    }
+    .section-head h2 {
+      margin: 0 0 4px;
+      font-size: 20px;
+      letter-spacing: -0.02em;
+    }
+    .section-head p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--ink-2);
+    }
+
+    /* Compare 3 schemes side-by-side */
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    @media (max-width: 900px) {
+      .compare-grid { grid-template-columns: 1fr; }
+    }
+    .cmp-card {
+      background: var(--surface);
+      border: 1.5px solid var(--line);
+      border-radius: var(--radius-xl);
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .cmp-card.active { border-color: var(--brand-violet); }
+    .cmp-preview {
+      width: 206px;
+      height: 206px;
+      margin: 0 auto;
+    }
+    .score-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 11.5px;
+    }
+    .score-row {
+      display: grid;
+      grid-template-columns: 90px 1fr 28px;
+      align-items: center;
+      gap: 8px;
+      color: var(--ink-2);
+    }
+    .score-track {
+      height: 6px;
+      border-radius: 99px;
+      background: var(--surface-soft);
+      overflow: hidden;
+    }
+    .score-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: var(--brand-violet);
+    }
+
+    /* Modal Tier Comparison */
+    .tier-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    @media (max-width: 900px) {
+      .tier-grid { grid-template-columns: 1fr; }
+    }
+    .tier-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-xl);
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .tier-badge {
+      display: inline-flex;
+      align-self: flex-start;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 750;
+    }
+    .tier-wire {
+      height: 120px;
+      border-radius: 14px;
+      background: var(--surface-soft);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Decision Pad */
+    .decision-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+    @media (max-width: 780px) {
+      .decision-grid { grid-template-columns: 1fr; }
+    }
+    .dec-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 15px 16px;
+    }
+    .dec-q {
+      font-size: 13px;
+      font-weight: 750;
+      margin: 0 0 9px;
+    }
+    .export-bar {
+      margin-top: 16px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-xl);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    textarea.note-input {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-family: var(--font);
+      font-size: 13px;
+      resize: vertical;
+      min-height: 62px;
+      background: var(--surface-soft);
+      color: var(--ink);
+    }
+    .btn-primary {
+      border: none;
+      border-radius: 999px;
+      padding: 11px 22px;
+      background: var(--brand-violet);
+      color: #fff;
+      font-size: 13.5px;
+      font-weight: 750;
+      cursor: pointer;
+      font-family: var(--font);
+      align-self: flex-start;
+      box-shadow: 0 8px 22px rgba(139, 92, 246, 0.28);
+      transition: transform 0.15s ease;
+    }
+    .btn-primary:active { transform: scale(0.96); }
+
+    /* Form inputs inside phone compact sheet */
+    .p-input {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 12px;
+      border: 1px solid var(--p-glass-border, rgba(17,20,32,0.12));
+      background: var(--p-card, #f3f3f6);
+      color: var(--p-ink, #111420);
+      font-size: 13px;
+      font-family: var(--font);
+      outline: none;
+    }
+    .p-input:focus { border-color: var(--brand-violet); }
+    .color-row {
+      display: flex;
+      gap: 8px;
+      margin: 8px 0;
+    }
+    .c-swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2.5px solid transparent;
+      cursor: pointer;
+    }
+    .c-swatch.active {
+      border-color: var(--p-ink, #111420);
+      transform: scale(1.1);
+    }
+    .mood-picker-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      margin: 8px 0 4px;
+    }
+    .mood-pick-btn {
+      flex: 1;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 2px;
+      border-radius: 14px;
+      color: var(--p-ink, #111420);
+      font-size: 10px;
+      font-weight: 650;
+      transition: transform 0.14s ease, background 0.14s ease;
+    }
+    .mood-pick-btn:hover { background: rgba(128,128,140,0.1); transform: scale(1.06); }
+    .mood-pick-btn.active { background: rgba(139, 92, 246, 0.12); }
+
+    .two-col-mini {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 600px) {
+      .two-col-mini { grid-template-columns: 1fr; }
+      #prototype, .section-block { scroll-margin-top: 108px; }
+      .studio-nav-inner { padding: 8px 12px; gap: 8px; }
+      .nav-pills { gap: 5px; width: 100%; justify-content: space-between; scrollbar-width: none; }
+      .nav-pills::-webkit-scrollbar { display: none; }
+      .nav-pill { padding: 5px 8px; font-size: 11.5px; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="studio-nav">
+    <div class="studio-nav-inner">
+      <a class="brand" href="#prototype">
+        <svg class="brand-icon" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+          <rect width="1024" height="1024" rx="228" fill="#FFFFFF"/>
+          <rect x="148" y="229" width="416" height="154" rx="77" fill="#2FA4FF" fill-opacity="0.92"/>
+          <rect x="296" y="435" width="580" height="154" rx="77" fill="#32D583" fill-opacity="0.92"/>
+          <rect x="148" y="641" width="728" height="154" rx="77" fill="#FF6F47" fill-opacity="0.92"/>
+          <rect x="383" y="165" width="74" height="694" rx="37" fill="#8B5CF6" fill-opacity="0.88"/>
+        </svg>
+        <div>
+          <span class="brand-title">日律 · Cadeno 表盘设计工作台</span>
+          <span class="brand-sub">交互原型 & 方案拍板（不发 TF，先对齐核心体验）</span>
+        </div>
+      </a>
+      <div class="nav-pills">
+        <a class="nav-pill" href="#prototype">实时交互原型</a>
+        <a class="nav-pill" href="#compare">三大架构对比</a>
+        <a class="nav-pill" href="#modals">轻量化弹窗</a>
+        <a class="nav-pill primary" href="#decision">拍板导出</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <section class="intro-banner">
+      <div>
+        <h1>把 24 小时表盘打磨成真正的核心竞争力</h1>
+        <p>针对你提出的问题（排班不应替大多数人霸占最大主环、多日程交叉重叠与跨天展示、四角与圆心利用率、临近提醒雷达、点空白处指针自动归位、告别全屏抽屉、以及未来 Pro 皮肤变现），下面这台手机原型<b>全部支持真实拖拽、点击和对比</b>。</p>
+      </div>
+      <div class="gesture-badges">
+        <span class="g-badge"><b>拖紫针</b> 360° 巡航</span>
+        <span class="g-badge"><b>点空白/圆心</b> 自动归位</span>
+        <span class="g-badge"><b>空白轨道拖画</b> 新建弧段</span>
+        <span class="g-badge"><b>点弧段</b> 拖端点调时</span>
+      </div>
+    </section>
+
+    <!-- 1. HERO INTERACTIVE WORKBENCH -->
+    <section id="prototype" class="workbench">
+      <!-- Left: iPhone Simulator -->
+      <div class="phone-stage">
+        <div class="phone-shell">
+          <div id="phoneScreen" class="phone-screen">
+            <div class="phone-statusbar">
+              <span id="statusClock">14:25</span>
+              <div class="dynamic-island"></div>
+              <span style="font-size:11px;letter-spacing:1px;">5G ▮▮▮</span>
+            </div>
+
+            <div class="phone-topbar">
+              <div>
+                <div class="date-head">12月6日 周日</div>
+                <div class="date-sub" id="phoneDateSub">农历十月廿八 · 普通 5×8 作息</div>
+              </div>
+              <div class="top-glass-group">
+                <button class="top-icon-btn" title="全部日程清单" onclick="showToast('进入日/周日程清单（保留轻 Push）')">☰</button>
+                <button class="top-icon-btn" title="紧凑半浮卡新建" onclick="openQuickEventSheet(null, null)">＋</button>
+              </div>
+            </div>
+
+            <!-- Multi-day / All-day ribbon -->
+            <div id="alldayStrip" class="allday-strip"></div>
+
+            <!-- Core Circular 24h Dial + 4 Hugging Corners -->
+            <div id="dialStage" class="dial-stage">
+              <button id="cornerTL" class="corner-slot tl" onclick="openReminderPopover(event)"></button>
+              <button id="cornerTR" class="corner-slot tr" onclick="openHabitPopover(event)"></button>
+              <button id="cornerBL" class="corner-slot bl" onclick="openMoodPopover(event)"></button>
+              <button id="cornerBR" class="corner-slot br" onclick="openWorkPopover(event)"></button>
+
+              <svg id="dialSvg" class="dial-svg" viewBox="0 0 344 344"></svg>
+
+              <div id="dialCenter" class="dial-center" title="轻点归位 / 切换圆心视图"></div>
+            </div>
+
+            <!-- Dynamic Bar (Legend / Selected Arc Editor / Scrubbed Pointer Bar) -->
+            <div id="dialBarSlot" class="dial-bar-slot"></div>
+
+            <!-- Compact Today List -->
+            <div class="phone-list-card">
+              <div class="phone-list-head">
+                <span id="listTitle">今日时间块</span>
+                <button class="mini-btn" style="padding:3px 9px;font-size:10.5px;" onclick="openQuickEventSheet(null, null)">＋ 新建</button>
+              </div>
+              <div id="phoneEventList"></div>
+            </div>
+
+            <!-- Floating 5-tab Liquid Glass Bar -->
+            <div class="phone-tabbar">
+              <div class="tab-item active"><span class="tab-ico">☀︎</span>今日</div>
+              <div class="tab-item" onclick="showToast('日历页同步展示远期提醒与跨天色条')"><span class="tab-ico">▦</span>日历</div>
+              <div class="tab-item" onclick="showToast('积攒页：原生清透玻璃大罐（笑脸+习惯）')"><span class="tab-ico">✦</span>积攒</div>
+              <div class="tab-item" onclick="showToast('洞察页：加班/调休核算 + 节律评分')"><span class="tab-ico">∿</span>洞察</div>
+              <div class="tab-item" onclick="showToast('设置页：模块开关 / 皮肤商店 / 提醒')"><span class="tab-ico">⚙︎</span>设置</div>
+            </div>
+
+            <!-- Lightweight Overlay (Popover OR Compact Sheet) -->
+            <div id="phoneBackdrop" class="phone-backdrop" onclick="closeOverlay(event)">
+              <div id="phoneOverlayContent"></div>
+            </div>
+
+            <div id="phoneToast" class="phone-toast"></div>
+          </div>
+        </div>
+        <div style="font-size:11.5px;color:var(--ink-3);text-align:center;">
+          💡 提示：直接点手机屏幕上的四个角标，体验<b>原地玻璃气泡</b>（不弹全屏抽屉）
+        </div>
+      </div>
+
+      <!-- Right: Live Design Controls -->
+      <div class="console">
+        <!-- 1. Dial Architecture -->
+        <div class="panel">
+          <div class="panel-title">
+            <span>1. 核心表盘架构（同源数据实时切换）</span>
+            <span class="panel-hint">解决「排班占主环」与「日程重叠」</span>
+          </div>
+          <div class="scheme-grid" id="schemeGrid">
+            <button class="choice-card active" data-scheme="A" onclick="setScheme('A')">
+              <div class="choice-head"><span>方案 A · 智能三泳道</span><span class="rec-tag">推荐</span></div>
+              <div class="choice-desc">3 条彩色环全给时间块，<b>交叉重叠自动错层</b>；排班退到极细外环/按需隐藏。</div>
+            </button>
+            <button class="choice-card" data-scheme="B" onclick="setScheme('B')">
+              <div class="choice-head"><span>方案 B · 双核+星轨</span></div>
+              <div class="choice-desc">外 2 环为防重叠日程，内 1 绿环专放<b>习惯珠与专注弧</b>；排班作底层淡扇区。</div>
+            </button>
+            <button class="choice-card" data-scheme="C" onclick="setScheme('C')">
+              <div class="choice-head"><span>方案 C · 单主宽环</span></div>
+              <div class="choice-desc">1 条宽玻璃主环，重叠时<b>径向拆细道</b>；超大净空，最适合 Pro 皮肤发挥。</div>
+            </button>
+          </div>
+          <div id="schemeRationale" class="rationale-box"></div>
+        </div>
+
+        <!-- 2. Persona & Shift/Overtime Weight -->
+        <div class="panel">
+          <div class="panel-title">
+            <span>2. 切换典型用户画像</span>
+            <span class="panel-hint">验证「普通人」与「倒班族」谁都不委屈</span>
+          </div>
+          <div class="pill-group" id="personaGroup">
+            <button class="ctrl-pill violet active" data-persona="office" onclick="setPersona('office')">💼 普通 5×8 上班族（加班→调休/费）</button>
+            <button class="ctrl-pill violet" data-persona="shift" onclick="setPersona('shift')">🔄 四班二运转（倒班）</button>
+            <button class="ctrl-pill violet" data-persona="student" onclick="setPersona('student')">🎓 大学生（课表+自习）</button>
+            <button class="ctrl-pill violet" data-persona="stress" onclick="setPersona('stress')">🔥 极限重叠 + 跨天压测</button>
+          </div>
+
+          <div class="panel-title" style="margin-top:14px;">
+            <span>3. 排班 / 作息在表盘上的视觉权重</span>
+            <span class="panel-hint">不再强占一条粗主环</span>
+          </div>
+          <div class="pill-group" id="shiftStyleGroup">
+            <button class="ctrl-pill active" data-shiftstyle="overtime" onclick="setShiftStyle('overtime')">仅显加班段（普通人推荐）</button>
+            <button class="ctrl-pill" data-shiftstyle="rim" onclick="setShiftStyle('rim')">极细 4px 外缘色带</button>
+            <button class="ctrl-pill" data-shiftstyle="sector" onclick="setShiftStyle('sector')">昼夜浅扇区底光</button>
+            <button class="ctrl-pill" data-shiftstyle="off" onclick="setShiftStyle('off')">彻底隐藏</button>
+          </div>
+        </div>
+
+        <!-- 4. Center & 4 Corners -->
+        <div class="panel two-col-mini">
+          <div>
+            <div class="panel-title"><span>4. 圆心信息模式</span></div>
+            <div class="pill-group" id="centerModeGroup">
+              <button class="ctrl-pill active" data-cm="smart" onclick="setCenterMode('smart')">智能下一件</button>
+              <button class="ctrl-pill" data-cm="remain" onclick="setCenterMode('remain')">当前剩余</button>
+              <button class="ctrl-pill" data-cm="minimal" onclick="setCenterMode('minimal')">极简时钟</button>
+            </div>
+          </div>
+          <div>
+            <div class="panel-title"><span>5. 四角微组件样式</span></div>
+            <div class="pill-group" id="cornerStyleGroup">
+              <button class="ctrl-pill active" data-cs="glass" onclick="setCornerStyle('glass')">悬浮玻璃角标</button>
+              <button class="ctrl-pill" data-cs="arc" onclick="setCornerStyle('arc')">无框贴角极简</button>
+              <button class="ctrl-pill" data-cs="off" onclick="setCornerStyle('off')">隐藏四角</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. Skins (Monetization preview) -->
+        <div class="panel">
+          <div class="panel-title">
+            <span>6. 表盘皮肤预览（未来核心付费 / Pro 方向）</span>
+            <span class="panel-hint">一套架构，多套高溢价审美</span>
+          </div>
+          <div class="skin-grid" id="skinGrid"></div>
+        </div>
+
+        <!-- 6. Stress Test & Pointer Speed -->
+        <div class="panel">
+          <div class="panel-title">
+            <span>7. 交互压测工具箱</span>
+            <span class="panel-hint">直接往左侧手机里加数据看表现</span>
+          </div>
+          <div class="pill-group">
+            <button class="ctrl-pill action" onclick="injectOverlap()">＋ 注入交叉重叠日程</button>
+            <button class="ctrl-pill action" onclick="injectCrossDay()">＋ 注入跨夜/跨天日程</button>
+            <button class="ctrl-pill action" onclick="quickAddOvertime(1.5)">⚡ 模拟今日加班 +1.5h</button>
+            <button class="ctrl-pill action" id="btnDemoSpin" onclick="toggleDemoSpin()">▶ 演示紫针旋转</button>
+            <button class="ctrl-pill action" onclick="resetCurrentPersona()">↺ 重置示例</button>
+          </div>
+          <div class="rationale-box" style="margin-top:10px;background:rgba(139,92,246,0.06);border-color:rgba(139,92,246,0.18);">
+            <strong>新指针与手势规则：</strong>
+            ① 常态下紫色清透玻璃针随真实时间<b>平滑微转</b>；
+            ② <b>按住紫针</b> 360° 巡航查看全天任意时刻重叠项；
+            ③ <b>轻点空白处或圆心</b>，紫针弹簧<b>自动归位到此刻</b>（不再把指针点跑回不来！）；
+            ④ <b>在空白轨道按住拖画</b>，直接「画」出一条新日程胶囊，松手弹出紧凑半浮卡填标题；
+            ⑤ <b>轻点已有弧段</b>，拖起止白点改长短，或拖弧段中段整条平移。
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. SIDE BY SIDE COMPARISON -->
+    <section id="compare" class="section-block">
+      <div class="section-head">
+        <h2>三大表盘架构同屏对比</h2>
+        <p>三张小表盘实时同步你上面选的数据和皮肤，方便一眼对比视觉密度、重叠承载力和商业化潜力。</p>
+      </div>
+      <div class="compare-grid" id="compareGrid"></div>
+    </section>
+
+    <!-- 3. LIGHTWEIGHT MODAL TIERS -->
+    <section id="modals" class="section-block">
+      <div class="section-head">
+        <h2>弹窗与交互分级：告别「什么都弹全屏抽屉」</h2>
+        <p>高频轻量操作留在首页原位完成（1～2 秒闭环），只有真正复杂的设置才推新页面。点卡片下方按钮可直接在上方手机里试效果。</p>
+      </div>
+      <div class="tier-grid">
+        <div class="tier-card">
+          <span class="tier-badge" style="background:rgba(50,213,131,0.14);color:#12834a;">Tier 1 · 原地玻璃气泡（1 秒闭环）</span>
+          <div class="tier-wire">
+            <div style="position:absolute;inset:12px;border:1.5px dashed rgba(17,20,32,0.12);border-radius:12px;"></div>
+            <div style="background:#fff;border-radius:999px;padding:8px 14px;box-shadow:0 10px 24px rgba(0,0,0,0.12);display:flex;gap:8px;align-items:center;border:1px solid rgba(0,0,0,0.06);">
+              <span style="width:20px;height:20px;border-radius:50%;background:#FFB020;display:inline-block;"></span>
+              <span style="width:20px;height:20px;border-radius:50%;background:#34C759;display:inline-block;"></span>
+              <span style="width:20px;height:20px;border-radius:50%;background:#4DA8FF;display:inline-block;"></span>
+              <span style="width:20px;height:20px;border-radius:50%;background:#9B7BFF;display:inline-block;"></span>
+              <span style="width:20px;height:20px;border-radius:50%;background:#FF6B7A;display:inline-block;"></span>
+            </div>
+          </div>
+          <div style="font-size:12.5px;color:var(--ink-2);">
+            <b>适用：</b>投心情笑脸、记加班（<code>+0.5 / +1 / +2h</code> 切调休或加班费）、喝水 <code>+250ml</code> / 奶茶 <code>+1</code>、临近提醒速览、切今日班次。<b>背景表盘始终可见，点空白即收起。</b>
+          </div>
+          <div class="pill-group" style="margin-top:auto;">
+            <button class="ctrl-pill action" onclick="scrollAndRun(() => openMoodPopover())">试：心情气泡</button>
+            <button class="ctrl-pill action" onclick="scrollAndRun(() => openWorkPopover())">试：加班气泡</button>
+            <button class="ctrl-pill action" onclick="scrollAndRun(() => openReminderPopover())">试：提醒雷达</button>
+          </div>
+        </div>
+
+        <div class="tier-card">
+          <span class="tier-badge" style="background:rgba(139,92,246,0.12);color:var(--brand-violet);">Tier 2 · 紧凑自适应半浮卡（悬浮圆角）</span>
+          <div class="tier-wire" style="align-items:flex-end;padding:10px;">
+            <div style="width:86%;height:68px;background:#fff;border-radius:16px;box-shadow:0 8px 22px rgba(0,0,0,0.13);padding:8px 10px;border:1px solid rgba(0,0,0,0.06);">
+              <div style="width:26px;height:3px;border-radius:9px;background:#d1d5db;margin:0 auto 6px;"></div>
+              <div style="height:14px;width:65%;background:#eef0f6;border-radius:6px;margin-bottom:6px;"></div>
+              <div style="display:flex;gap:5px;">
+                <span style="height:12px;width:44px;background:rgba(47,164,255,0.22);border-radius:99px;"></span>
+                <span style="height:12px;width:44px;background:rgba(255,111,71,0.22);border-radius:99px;"></span>
+                <span style="height:12px;width:30px;background:var(--brand-violet);border-radius:99px;margin-left:auto;"></span>
+              </div>
+            </div>
+          </div>
+          <div style="font-size:12.5px;color:var(--ink-2);">
+            <b>适用：</b>新建日程 / 提醒（仅展示「标题 + 起止时间 + 颜色 + 提前提醒」4 项核心字段，底部折叠「更多选项」），贴合键盘高度，不再一上来甩一整屏表单。
+          </div>
+          <div class="pill-group" style="margin-top:auto;">
+            <button class="ctrl-pill action" onclick="scrollAndRun(() => openQuickEventSheet(900, 990))">试：紧凑新建卡</button>
+          </div>
+        </div>
+
+        <div class="tier-card">
+          <span class="tier-badge" style="background:rgba(17,20,32,0.08);color:var(--ink-2);">Tier 3 · 独立页 / Push（仅重型任务）</span>
+          <div class="tier-wire" style="padding:10px;">
+            <div style="width:62%;height:96px;background:#fff;border-radius:12px;border:1px solid rgba(0,0,0,0.08);padding:8px;display:flex;flex-direction:column;gap:6px;">
+              <div style="font-size:9px;color:#8c93a8;font-weight:700;">‹ 返回 &nbsp; 循环排班 / 工时报表</div>
+              <div style="height:16px;background:#f3f4f8;border-radius:5px;"></div>
+              <div style="height:16px;background:#f3f4f8;border-radius:5px;"></div>
+              <div style="height:16px;background:#f3f4f8;border-radius:5px;"></div>
+            </div>
+          </div>
+          <div style="font-size:12.5px;color:var(--ink-2);">
+            <b>旧痛点：</b>以前连「记心情」「快捷追踪」「记一条日程」都强制 <code>.presentationDetents([.large])</code> 铺满整屏，割裂感很强。<br>
+            <b>保留全屏：</b>循环排班生成器、完整工时/加班费报表、模块商店、备份恢复。
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. INTERACTIVE DECISION PAD -->
+    <section id="decision" class="section-block">
+      <div class="section-head">
+        <h2>设计拍板清单（选完一键复制发回给我）</h2>
+        <p>点选你最认可的方向，不用反复打长段字，我们确认完就直接按这套定稿进 iOS 落地。</p>
+      </div>
+      <div class="decision-grid" id="decisionGrid"></div>
+      <div class="export-bar">
+        <label style="font-size:12.5px;font-weight:700;">补充想法（可选，比如某个细节想微调）：</label>
+        <textarea id="extraNote" class="note-input" placeholder="例如：方案 A 很好，但希望外环在有重叠时用用户自定义的日程颜色，而不是固定三色…"></textarea>
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <button class="btn-primary" onclick="copyDecision()">📋 一键复制我的拍板方案</button>
+          <span id="copyHint" style="font-size:12px;color:#12834a;font-weight:650;"></span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // ===== Skins Definition =====
+    const SKINS = [
+      {
+        id: 'native-light', name: '日律原生', tier: 'free', dark: false, paper: false,
+        swatch: 'linear-gradient(135deg,#fff 40%,#2FA4FF 40%,#32D583 70%,#FF6F47 100%)',
+        canvas: '#FFFFFF', ink: '#111420', ink2: '#5c6478', ink3: '#949cb0',
+        card: '#F3F4F7', inset: '#FFFFFF', glass: 'rgba(255,255,255,0.84)', glassSolid: '#FFFFFF', glassBorder: 'rgba(17,20,32,0.08)',
+        laneColors: ['#2FA4FF', '#32D583', '#FF6F47'],
+        needle: ['#B794FF', '#8B5CF6', '#6D28D9'],
+        tickColor: 'rgba(17,20,32,0.34)', tickMinor: 'rgba(17,20,32,0.12)',
+        trackOpacity: 0.11, solar: false, chrono: false
+      },
+      {
+        id: 'deep-space', name: '静谧深空', tier: 'free', dark: true, paper: false,
+        swatch: 'linear-gradient(135deg,#090c14 45%,#38BDF8 45%,#34D399 75%,#FB7185 100%)',
+        canvas: '#07090F', ink: '#F4F6FB', ink2: '#9BA3B8', ink3: '#646C82',
+        card: '#151924', inset: '#1D2230', glass: 'rgba(28,33,48,0.82)', glassSolid: '#191E2B', glassBorder: 'rgba(255,255,255,0.12)',
+        laneColors: ['#38BDF8', '#34D399', '#FF7852'],
+        needle: ['#C4B5FD', '#A78BFA', '#7C3AED'],
+        tickColor: 'rgba(255,255,255,0.45)', tickMinor: 'rgba(255,255,255,0.14)',
+        trackOpacity: 0.16, solar: false, chrono: false
+      },
+      {
+        id: 'chrono-ti', name: '精密腕表', tier: 'pro', dark: true, paper: false,
+        swatch: 'linear-gradient(135deg,#18191c 45%,#d6b27c 75%,#60a5fa 100%)',
+        canvas: '#121316', ink: '#F3EFE6', ink2: '#A59E92', ink3: '#6C665E',
+        card: '#1C1E23', inset: '#24272E', glass: 'rgba(34,37,44,0.86)', glassSolid: '#1E2026', glassBorder: 'rgba(214,178,124,0.22)',
+        laneColors: ['#5EA2EF', '#4EC99B', '#E58A5E'],
+        needle: ['#F6DFB6', '#D6B27C', '#9E7A45'],
+        tickColor: 'rgba(214,178,124,0.68)', tickMinor: 'rgba(243,239,230,0.20)',
+        trackOpacity: 0.13, solar: false, chrono: true
+      },
+      {
+        id: 'solar-aura', name: '昼夜极光', tier: 'pro', dark: false, paper: false,
+        swatch: 'conic-gradient(from 0deg,#1e3a8a,#f59e0b,#38bdf8,#f97316,#1e3a8a)',
+        canvas: '#F9FAFE', ink: '#121826', ink2: '#515D73', ink3: '#8894A8',
+        card: '#EEF1F8', inset: '#FFFFFF', glass: 'rgba(255,255,255,0.82)', glassSolid: '#FFFFFF', glassBorder: 'rgba(30,58,138,0.10)',
+        laneColors: ['#2B8CEE', '#10B981', '#F97316'],
+        needle: ['#A78BFA', '#7C3AED', '#4C1D95'],
+        tickColor: 'rgba(18,24,38,0.42)', tickMinor: 'rgba(18,24,38,0.14)',
+        trackOpacity: 0.09, solar: true, chrono: false
+      },
+      {
+        id: 'morandi-jelly', name: '奶油果冻', tier: 'pro', dark: false, paper: false,
+        swatch: 'linear-gradient(135deg,#FDF8F4 35%,#7EB6D9 35%,#7FC8A9 70%,#E8998D 100%)',
+        canvas: '#FDF9F5', ink: '#2B2623', ink2: '#786D65', ink3: '#A89D95',
+        card: '#F4EDE6', inset: '#FFFFFF', glass: 'rgba(255,252,248,0.86)', glassSolid: '#FFFDFB', glassBorder: 'rgba(120,100,85,0.10)',
+        laneColors: ['#6DA9D2', '#6CC19B', '#E58A7B'],
+        needle: ['#C3A6E8', '#9D7FD1', '#7A5DB3'],
+        tickColor: 'rgba(43,38,35,0.34)', tickMinor: 'rgba(43,38,35,0.12)',
+        trackOpacity: 0.14, solar: false, chrono: false
+      },
+      {
+        id: 'ink-paper', name: '手账纸感', tier: 'pro', dark: false, paper: true,
+        swatch: 'linear-gradient(135deg,#F8F2E6 45%,#3A7CA5 45%,#4E9F72 72%,#D96B43 100%)',
+        canvas: '#F8F2E6', ink: '#2C241B', ink2: '#6F6253', ink3: '#A29483',
+        card: '#EFE7D8', inset: '#FAF6EE', glass: 'rgba(250,246,238,0.88)', glassSolid: '#FAF6EE', glassBorder: 'rgba(92,72,48,0.14)',
+        laneColors: ['#3A7CA5', '#4E9F72', '#D96B43'],
+        needle: ['#8B6BB1', '#6E4F96', '#4E356E'],
+        tickColor: 'rgba(44,36,27,0.48)', tickMinor: 'rgba(44,36,27,0.18)',
+        trackOpacity: 0.12, solar: false, chrono: true
+      }
+    ];
+
+    const MOODS = [
+      { id: 'radiant', label: '超开心', short: '开心', hex: '#FFB020', hi: '#FFE799' },
+      { id: 'calm', label: '惬意平静', short: '平静', hex: '#34C759', hi: '#A8F5BE' },
+      { id: 'okay', label: '平淡如常', short: '平常', hex: '#4DA8FF', hi: '#BCE3FF' },
+      { id: 'tired', label: '有点累', short: '疲惫', hex: '#9B7BFF', hi: '#D8C8FF' },
+      { id: 'low', label: '低落烦躁', short: '低落', hex: '#FF6B7A', hi: '#FFB8C0' }
+    ];
+
+    // ===== Personas Data =====
+    function makePersonaData(key) {
+      if (key === 'office') {
+        return {
+          sub: '农历十月廿八 · 5×8 常规作息',
+          shiftMode: 'office',
+          shiftBlock: { name: '正常班', start: 540, end: 1080, color: '#2FA4FF' },
+          overtime: { todayHours: 1.5, monthHours: 4.5, mode: 'leave', hourlyRate: 85 },
+          allDay: [
+            { title: 'Q4 绩效自评截止', color: '#FF6F47', badge: '今天' }
+          ],
+          events: [
+            { id: 'e1', title: '产品周会', start: 600, end: 675, kind: 'event', color: '#2FA4FF', done: true },
+            { id: 'e2', title: '设计评审（交叉）', start: 630, end: 720, kind: 'event', color: '#FF6F47', done: false },
+            { id: 'e3', title: '客户电话沟通', start: 900, end: 975, kind: 'event', color: '#FF6F47', done: false },
+            { id: 'e4', title: '健身房力量训练', start: 1200, end: 1275, kind: 'timer', color: '#32D583', done: false }
+          ],
+          habits: [
+            { id: 'h1', name: '喝水', icon: '💧', unit: 'ml', step: 250, val: 1500, goal: 2000, minute: 570, done: false },
+            { id: 'h2', name: '早睡', icon: '🌙', unit: '天', step: 1, val: 1, goal: 1, minute: 450, done: true },
+            { id: 'h3', name: '喝咖啡', icon: '☕', unit: '杯', step: 1, val: 1, goal: 1, minute: 810, done: true },
+            { id: 'h4', name: '阅读30分', icon: '📖', unit: '天', step: 1, val: 0, goal: 1, minute: 1320, done: false },
+            { id: 'h5', name: '维生素', icon: '💊', unit: '天', step: 1, val: 1, goal: 1, minute: 510, done: true }
+          ],
+          reminders: [
+            { id: 'r1', title: '换双周抛隐形眼镜', days: 2, color: '#2FA4FF', repeat: '每14天' },
+            { id: 'r2', title: '交信用卡账单', days: 3, color: '#FF6F47', repeat: '每月9日' },
+            { id: 'r3', title: '年度体检预约', days: 12, color: '#32D583', repeat: '单次' }
+          ],
+          mood: 'calm'
+        };
+      }
+      if (key === 'shift') {
+        return {
+          sub: '农历十月廿八 · 四班二运转',
+          shiftMode: 'shift',
+          shiftBlock: { name: '白班', start: 480, end: 1200, color: '#2FA4FF' },
+          prevShiftEnd: 0,
+          overtime: { todayHours: 0, monthHours: 8, mode: 'pay', hourlyRate: 60 },
+          allDay: [],
+          events: [
+            { id: 's1', title: '交接班点检', start: 495, end: 540, kind: 'event', color: '#2FA4FF', done: true },
+            { id: 's2', title: '设备安全巡查', start: 840, end: 930, kind: 'event', color: '#FF6F47', done: false },
+            { id: 's3', title: '下班超市采买', start: 1230, end: 1290, kind: 'event', color: '#FF6F47', done: false },
+            { id: 's4', title: '拉伸放松', start: 1310, end: 1360, kind: 'timer', color: '#32D583', done: false }
+          ],
+          habits: [
+            { id: 'h1', name: '喝水', icon: '💧', unit: 'ml', step: 250, val: 1750, goal: 2000, minute: 660, done: false },
+            { id: 'h2', name: '护眼休息', icon: '👀', unit: '次', step: 1, val: 1, goal: 1, minute: 780, done: true },
+            { id: 'h3', name: '喝奶茶', icon: '🧋', unit: '杯', step: 1, val: 1, goal: 1, minute: 960, done: true },
+            { id: 'h4', name: '泡脚助眠', icon: '♨️', unit: '天', step: 1, val: 0, goal: 1, minute: 1380, done: false }
+          ],
+          reminders: [
+            { id: 'r1', title: '后天转夜班（备耳塞）', days: 2, color: '#8B5CF6', repeat: '跟班次' },
+            { id: 'r2', title: '水电费代扣', days: 5, color: '#FF6F47', repeat: '每月' }
+          ],
+          mood: 'okay'
+        };
+      }
+      if (key === 'student') {
+        return {
+          sub: '农历十月廿八 · 第13周（单周）',
+          shiftMode: 'student',
+          shiftBlock: { name: '高数/算法', start: 510, end: 710, color: '#8B5CF6' },
+          overtime: { todayHours: 0, monthHours: 0, mode: 'leave', hourlyRate: 0 },
+          allDay: [
+            { title: '英语六级倒数 7 天', color: '#8B5CF6', badge: '重要' }
+          ],
+          events: [
+            { id: 'c1', title: '高等数学 · 3教201', start: 510, end: 605, kind: 'event', color: '#2FA4FF', done: true },
+            { id: 'c2', title: '算法实验（单周）', start: 620, end: 715, kind: 'event', color: '#2FA4FF', done: true },
+            { id: 'c3', title: '图书馆专注刷题', start: 870, end: 1020, kind: 'timer', color: '#32D583', done: false },
+            { id: 'c4', title: '社团排练', start: 1140, end: 1245, kind: 'event', color: '#FF6F47', done: false },
+            { id: 'c5', title: '夜跑 5km', start: 1275, end: 1330, kind: 'timer', color: '#32D583', done: false }
+          ],
+          habits: [
+            { id: 'h1', name: '背单词', icon: '🔤', unit: '词', step: 20, val: 60, goal: 60, minute: 480, done: true },
+            { id: 'h2', name: '喝水', icon: '💧', unit: 'ml', step: 250, val: 1250, goal: 2000, minute: 750, done: false },
+            { id: 'h3', name: '喝奶茶', icon: '🧋', unit: '杯', step: 1, val: 1, goal: 1, minute: 1050, done: true },
+            { id: 'h4', name: '早睡', icon: '🌙', unit: '天', step: 1, val: 0, goal: 1, minute: 1390, done: false }
+          ],
+          reminders: [
+            { id: 'r1', title: '提交操作系统作业', days: 1, color: '#FF6F47', repeat: '单次' },
+            { id: 'r2', title: '英语六级打印准考证', days: 4, color: '#2FA4FF', repeat: '单次' }
+          ],
+          mood: 'radiant'
+        };
+      }
+      // stress: heavy overlap + multi-day!
+      return {
+        sub: '农历十月廿八 · 重叠 & 跨天压测',
+        shiftMode: 'office',
+        shiftBlock: { name: '正常班', start: 540, end: 1080, color: '#2FA4FF' },
+        overtime: { todayHours: 2.0, monthHours: 11.5, mode: 'pay', hourlyRate: 100 },
+        allDay: [
+          { title: '杭州出差 · 第2/3天', color: '#2FA4FF', badge: '跨3天' },
+          { title: '双十二大促值守', color: '#FF6F47', badge: '全天' }
+        ],
+        events: [
+          { id: 'x0', title: '跨夜上线值守', start: 0, end: 180, kind: 'event', color: '#8B5CF6', done: true, crossFromPrev: true, spanTag: '续昨日' },
+          { id: 'x1', title: '核心架构评审', start: 570, end: 720, kind: 'event', color: '#2FA4FF', done: true },
+          { id: 'x2', title: '供应商同步会', start: 600, end: 690, kind: 'event', color: '#32D583', done: true },
+          { id: 'x3', title: '线上紧急面试', start: 630, end: 705, kind: 'event', color: '#FF6F47', done: false },
+          { id: 'x4', title: '深度写方案', start: 870, end: 1020, kind: 'timer', color: '#32D583', done: false },
+          { id: 'x5', title: '临时需求对齐', start: 930, end: 990, kind: 'event', color: '#FF6F47', done: false },
+          { id: 'x6', title: '跨夜红眼航班', start: 1320, end: 1440, kind: 'event', color: '#2FA4FF', done: false, crossToNext: true, spanTag: '→次日02:10' }
+        ],
+        habits: [
+          { id: 'h1', name: '喝水', icon: '💧', unit: 'ml', step: 250, val: 1000, goal: 2000, minute: 520, done: false },
+          { id: 'h2', name: '喝咖啡', icon: '☕', unit: '杯', step: 1, val: 2, goal: 2, minute: 810, done: true },
+          { id: 'h3', name: '护颈拉伸', icon: '🧘', unit: '次', step: 1, val: 1, goal: 1, minute: 1060, done: true }
+        ],
+        reminders: [
+          { id: 'r1', title: '退房&开差旅发票', days: 1, color: '#FF6F47', repeat: '单次' },
+          { id: 'r2', title: '报销单截止提交', days: 3, color: '#FFB020', repeat: '单次' }
+        ],
+        mood: 'tired'
+      };
+    }
+
+    // ===== App State =====
+    const state = {
+      scheme: 'A',
+      persona: 'office',
+      shiftStyle: 'overtime',
+      centerMode: 'smart',
+      cornerStyle: 'glass',
+      skinId: 'native-light',
+      focusedLane: null,
+      selectedId: null,
+      nowMinute: 14 * 60 + 25.4,
+      scrubMinute: null,
+      demoSpin: false,
+      drag: null, // { type: 'pointer'|'start'|'end'|'move'|'draw', id?, origStart?, origEnd?, startMin?, curStart?, curEnd? }
+      data: makePersonaData('office'),
+      decisions: {
+        arch: '方案 A · 智能三泳道（自动防重叠）',
+        shift: '普通人隐藏主班次、仅显加班（换调休/加班费）；倒班可选极细外环',
+        reminder: '表盘左上角临近提醒雷达 + 日历角标联动',
+        pointer: '点空白处紫针自动归位 + 空白轨道拖画直接新建',
+        modal: '高频改原地气泡 + 新建改紧凑半浮卡，重型页保留 Push',
+        skin: '先打磨免费黑白两套 + 首批 Pro 皮肤（昼夜极光 / 精密腕表）'
+      }
+    };
+
+    const SCHEME_META = {
+      A: {
+        title: '方案 A · 智能三泳道',
+        tag: '推荐主力',
+        rationale: '<strong>为什么推荐方案 A：</strong>既完整保留了 App Icon「蓝 / 绿 / 珊瑚橙 3 层胶囊 + 紫玻璃针」的品牌 DNA，又彻底解决了两个痛点：① <b>排班不再霸占主环</b>（退为极细外缘色带或仅显加班段）；② <b>多日程交叉重叠永不互相遮挡</b>（自动按区间图着色分入 3 条泳道），跨天事件自动切平口/箭尾并标 <code>续昨日 / →次日</code>。',
+        scores: [
+          ['普通人清爽度', 96],
+          ['重叠日程承载', 98],
+          ['排班/加班兼容', 92],
+          ['图标品牌一致', 98],
+          ['皮肤商业化', 90]
+        ]
+      },
+      B: {
+        title: '方案 B · 双核日程 + 习惯星轨',
+        tag: '语义清晰',
+        rationale: '<strong>适合偏好「日程与习惯物理分区」的用户：</strong>外两环负责日程（支持 2 层重叠），内环固定留给绿色「习惯珠 + 专注弧」，一眼分清「外部安排」和「自我养成」。缺点是出现 3 条以上同时重叠日程时承载力略逊于方案 A。',
+        scores: [
+          ['普通人清爽度', 92],
+          ['重叠日程承载', 82],
+          ['排班/加班兼容', 90],
+          ['图标品牌一致', 94],
+          ['皮肤商业化', 88]
+        ]
+      },
+      C: {
+        title: '方案 C · 单主宽环分栏',
+        tag: '皮肤旗舰',
+        rationale: '<strong>最接近 Apple Watch 机械/极简表盘：</strong>1 条宽玻璃主环像圆形日历一样把重叠日程径向拆成细道，中央留出超大净空，做<b>付费腕表/极光/手账皮肤</b>颜值极高！也可以未来直接作为 Pro 表盘布局皮肤让用户一键切换。',
+        scores: [
+          ['普通人清爽度', 95],
+          ['重叠日程承载', 88],
+          ['排班/加班兼容', 86],
+          ['图标品牌一致', 78],
+          ['皮肤商业化', 99]
+        ]
+      }
+    };
+
+    // ===== Helpers =====
+    const fmtTime = (m) => {
+      const c = Math.max(0, Math.min(1440, Math.round(m)));
+      if (c === 1440) return '24:00';
+      return `${String(Math.floor(c / 60)).padStart(2, '0')}:${String(c % 60).padStart(2, '0')}`;
+    };
+    const snap = (m, step = 15) => Math.max(0, Math.min(1440, Math.round(m / step) * step));
+    const polar = (cx, cy, r, min) => {
+      const a = (min / 1440) * Math.PI * 2 - Math.PI / 2;
+      return { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r };
+    };
+    const arcPath = (cx, cy, r, startMin, endMin) => {
+      const sMin = Math.max(0, Math.min(1440, startMin));
+      const eMin = Math.max(sMin + 8, Math.min(1440, endMin));
+      const span = eMin - sMin;
+      if (span >= 1438) {
+        return `M ${cx} ${cy - r} A ${r} ${r} 0 1 1 ${cx - 0.01} ${cy - r}`;
+      }
+      const p1 = polar(cx, cy, r, sMin);
+      const p2 = polar(cx, cy, r, eMin);
+      const large = span > 720 ? 1 : 0;
+      return `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
+    };
+    const sectorPath = (cx, cy, rIn, rOut, startMin, endMin) => {
+      const s = polar(cx, cy, rOut, startMin);
+      const e = polar(cx, cy, rOut, endMin);
+      const ei = polar(cx, cy, rIn, endMin);
+      const si = polar(cx, cy, rIn, startMin);
+      const large = (endMin - startMin) > 720 ? 1 : 0;
+      return `M ${s.x.toFixed(2)} ${s.y.toFixed(2)} A ${rOut} ${rOut} 0 ${large} 1 ${e.x.toFixed(2)} ${e.y.toFixed(2)} L ${ei.x.toFixed(2)} ${ei.y.toFixed(2)} A ${rIn} ${rIn} 0 ${large} 0 ${si.x.toFixed(2)} ${si.y.toFixed(2)} Z`;
+    };
+    const pointToMinute = (x, y, cx, cy) => {
+      let a = Math.atan2(y - cy, x - cx) + Math.PI / 2;
+      if (a < 0) a += Math.PI * 2;
+      return (a / (Math.PI * 2)) * 1440;
+    };
+    const getSkin = () => SKINS.find(s => s.id === state.skinId) || SKINS[0];
+
+    // Interval graph lane assignment (防重叠泳道分配算法)
+    function assignLanes(items, maxLanes) {
+      const sorted = [...items].sort((a, b) => a.start - b.start || (b.end - b.start) - (a.end - a.start));
+      const laneEnds = Array(maxLanes).fill(-1);
+      return sorted.map(it => {
+        let chosen = -1;
+        for (let i = 0; i < maxLanes; i++) {
+          if (laneEnds[i] <= it.start + 2) { chosen = i; break; }
+        }
+        if (chosen === -1) {
+          // pick earliest finishing lane & mark overflow
+          let best = 0;
+          for (let i = 1; i < maxLanes; i++) if (laneEnds[i] < laneEnds[best]) best = i;
+          laneEnds[best] = Math.max(laneEnds[best], it.end);
+          return { ...it, lane: best, overflow: true };
+        }
+        laneEnds[chosen] = it.end;
+        return { ...it, lane: chosen, overflow: false };
+      });
+    }
+
+    // Sub-lane placement for Scheme C (like Apple Calendar bent into a circle)
+    function assignSubLanes(items) {
+      const sorted = [...items].sort((a, b) => a.start - b.start || b.end - a.end);
+      const placed = sorted.map(it => ({ ...it, col: 0, cols: 1 }));
+      let groupStart = 0, groupEnd = -1, colEnds = [];
+      const close = (endIdx) => {
+        const c = Math.max(1, colEnds.length);
+        for (let i = groupStart; i < endIdx; i++) placed[i].cols = c;
+      };
+      for (let i = 0; i < placed.length; i++) {
+        if (placed[i].start >= groupEnd) {
+          close(i);
+          groupStart = i;
+          colEnds = [];
+        }
+        let col = colEnds.findIndex(e => e <= placed[i].start);
+        if (col === -1) { col = colEnds.length; colEnds.push(placed[i].end); }
+        else colEnds[col] = placed[i].end;
+        placed[i].col = col;
+        groupEnd = Math.max(groupEnd, placed[i].end);
+      }
+      close(placed.length);
+      return placed;
+    }
+
+    // Smiley Orb inline SVG
+    function moodOrbSVG(moodId, size = 24) {
+      const m = MOODS.find(x => x.id === moodId) || MOODS[0];
+      const uid = `m-${moodId}-${Math.random().toString(36).slice(2, 7)}`;
+      let face = '';
+      if (moodId === 'radiant') {
+        face = `<path d="M24 44 Q32 32 40 44 M60 44 Q68 32 76 44 M28 58 Q50 84 72 58" fill="none" stroke="#fff" stroke-width="7.5" stroke-linecap="round"/>`;
+      } else if (moodId === 'calm') {
+        face = `<circle cx="33" cy="43" r="4.8" fill="#fff"/><circle cx="67" cy="43" r="4.8" fill="#fff"/><path d="M33 60 Q50 76 67 60" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>`;
+      } else if (moodId === 'okay') {
+        face = `<circle cx="33" cy="43" r="4.8" fill="#fff"/><circle cx="67" cy="43" r="4.8" fill="#fff"/><path d="M36 65 Q50 69 64 65" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>`;
+      } else if (moodId === 'tired') {
+        face = `<path d="M25 44 Q33 52 41 44 M59 44 Q67 52 75 44" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/><ellipse cx="50" cy="67" rx="7" ry="5.5" fill="none" stroke="#fff" stroke-width="6.5"/>`;
+      } else {
+        face = `<circle cx="33" cy="46" r="4.6" fill="#fff"/><circle cx="67" cy="46" r="4.6" fill="#fff"/><path d="M25 34 L40 29 M75 34 L60 29 M33 72 Q50 58 67 72" fill="none" stroke="#fff" stroke-width="6.8" stroke-linecap="round"/>`;
+      }
+      return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" style="flex-shrink:0;display:block;">
+        <defs>
+          <radialGradient id="${uid}" cx="34%" cy="26%" r="68%">
+            <stop offset="0%" stop-color="${m.hi}"/>
+            <stop offset="62%" stop-color="${m.hex}"/>
+            <stop offset="100%" stop-color="${m.hex}" stop-opacity="0.92"/>
+          </radialGradient>
+        </defs>
+        <circle cx="50" cy="50" r="47" fill="url(#${uid})" stroke="rgba(255,255,255,0.55)" stroke-width="3"/>
+        <ellipse cx="36" cy="24" rx="18" ry="9" transform="rotate(-24 36 24)" fill="rgba(255,255,255,0.48)"/>
+        ${face}
+      </svg>`;
+    }
+
+    // ===== Render any Dial SVG (Main + 3 Comparison Mini Dials) =====
+    function buildDialSVG(svgEl, scheme, opts = {}) {
+      const size = 344, cx = 172, cy = 172;
+      const skin = getSkin();
+      const interactive = !!opts.interactive;
+      const events = state.data.events.map(e => {
+        if (interactive && state.drag && state.drag.id === e.id && state.drag.curStart != null) {
+          return { ...e, start: state.drag.curStart, end: state.drag.curEnd };
+        }
+        return e;
+      });
+      const pointerMin = (interactive && state.scrubMinute != null) ? state.scrubMinute : state.nowMinute;
+      const shift = state.data.shiftBlock;
+      const otHours = state.data.overtime.todayHours || 0;
+      const uid = opts.uid || 'main';
+
+      const outR = 114, midR = 93, inR = 72;
+      let defs = `
+        <filter id="glow-${uid}" x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="4" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <linearGradient id="needleGrad-${uid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${skin.needle[0]}" stop-opacity="${state.scrubMinute != null && interactive ? 0.84 : 0.66}"/>
+          <stop offset="50%" stop-color="${skin.needle[1]}" stop-opacity="${state.scrubMinute != null && interactive ? 0.78 : 0.56}"/>
+          <stop offset="100%" stop-color="${skin.needle[2]}" stop-opacity="${state.scrubMinute != null && interactive ? 0.86 : 0.68}"/>
+        </linearGradient>
+      `;
+
+      let body = '';
+
+      // Solar Atmosphere Skin ambient halo
+      if (skin.solar) {
+        body += `
+          <circle cx="${cx}" cy="${cy}" r="127" fill="none" stroke="url(#solarRing-${uid})" stroke-width="26" opacity="0.16"/>
+        `;
+        defs += `
+          <linearGradient id="solarRing-${uid}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#1e3a8a"/>
+            <stop offset="30%" stop-color="#f59e0b"/>
+            <stop offset="65%" stop-color="#38bdf8"/>
+            <stop offset="100%" stop-color="#6366f1"/>
+          </linearGradient>
+        `;
+      }
+
+      // Background Sector Wash (if shiftStyle === 'sector')
+      if (state.shiftStyle === 'sector' && shift) {
+        body += `<path d="${sectorPath(cx, cy, 58, 126, shift.start, shift.end)}" fill="${shift.color}" opacity="${skin.dark ? 0.13 : 0.08}"/>`;
+        // Sleep whisper arc 23:00-07:00
+        body += `<path d="${sectorPath(cx, cy, 58, 126, 0, 420)}" fill="#6366F1" opacity="${skin.dark ? 0.10 : 0.045}"/>`;
+      }
+
+      // Ultra-thin 4px outer shift rim (if shiftStyle === 'rim')
+      if (state.shiftStyle === 'rim' && shift) {
+        const rimR = 128;
+        body += `<path d="${arcPath(cx, cy, rimR, shift.start, shift.end)}" fill="none" stroke="${shift.color}" stroke-width="4" stroke-linecap="round" opacity="0.58"/>`;
+      }
+
+      // Overtime extension amber arc (for 'overtime', 'rim', or 'sector' when otHours > 0!)
+      if (state.shiftStyle !== 'off' && otHours > 0 && shift) {
+        const otStart = shift.end;
+        const otEnd = Math.min(1438, shift.end + otHours * 60);
+        const otR = 128;
+        body += `
+          <path d="${arcPath(cx, cy, otR, otStart, otEnd)}" fill="none" stroke="#FFB020" stroke-width="5.5" stroke-linecap="round" opacity="0.95"/>
+        `;
+        const otMid = (otStart + otEnd) / 2;
+        const tip = polar(cx, cy, otR + 13, otMid);
+        if (interactive) {
+          const anchor = tip.x < cx - 18 ? 'end' : (tip.x > cx + 18 ? 'start' : 'middle');
+          const tx = tip.x < cx - 18 ? tip.x + 4 : (tip.x > cx + 18 ? tip.x - 4 : tip.x);
+          body += `<text x="${tx.toFixed(1)}" y="${tip.y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="central" font-size="8.5" font-weight="800" fill="#D97706">+${otHours}h</text>`;
+        }
+      }
+
+      // Horological ticks (24h + optional 48/60 minor chrono ticks)
+      const totalTicks = skin.chrono ? 48 : 24;
+      for (let i = 0; i < totalTicks; i++) {
+        const m = (i / totalTicks) * 1440;
+        const isMajor = m % 360 === 0;
+        const isMid = !isMajor && m % 180 === 0;
+        const isHour = m % 60 === 0;
+        const tIn = 134;
+        const tOut = isMajor ? 142 : (isMid ? 139.5 : (isHour ? 137.5 : 136));
+        const p1 = polar(cx, cy, tIn, m);
+        const p2 = polar(cx, cy, tOut, m);
+        body += `<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="${isMajor ? skin.tickColor : skin.tickMinor}" stroke-width="${isMajor ? 2 : (isHour ? 1.1 : 0.7)}" stroke-linecap="round"/>`;
+        if (isMajor) {
+          const lp = polar(cx, cy, 153, m);
+          const lbl = String(Math.round(m / 60)).padStart(2, '0');
+          body += `<text x="${lp.x.toFixed(1)}" y="${lp.y.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="10.5" font-weight="800" fill="${skin.ink2}" font-family="ui-rounded,-apple-system,sans-serif">${lbl}</text>`;
+        }
+      }
+
+      // Upcoming reminder pulse dot on outer rim near TL reminder radar badge
+      if (state.data.reminders.length > 0 && state.data.reminders[0].days <= 2) {
+        const rp = polar(cx, cy, 138, 1320);
+        body += `<circle cx="${rp.x.toFixed(1)}" cy="${rp.y.toFixed(1)}" r="5.6" fill="${state.data.reminders[0].color}" opacity="0.20"/>`;
+        body += `<circle cx="${rp.x.toFixed(1)}" cy="${rp.y.toFixed(1)}" r="3.1" fill="${state.data.reminders[0].color}" opacity="0.90"/>`;
+      }
+
+      // Helper to render one capsule arc with cross-day flat/arrow ends
+      const drawArc = (item, r, w, laneColor, laneIdx) => {
+        const isSel = interactive && state.selectedId === item.id;
+        const dimmed = interactive && ((state.selectedId && !isSel) || (state.focusedLane !== null && state.focusedLane !== laneIdx));
+        const alpha = item.done ? (dimmed ? 0.16 : 0.42) : (dimmed ? 0.22 : 0.94);
+        const col = laneColor;
+        const d = arcPath(cx, cy, r, item.start, item.end);
+        // Cross-day uses butt cap on cut end; regular uses round cap
+        const cap = (item.crossFromPrev || item.crossToNext) ? 'butt' : 'round';
+
+        let out = '';
+        if (isSel) {
+          out += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w + 8}" stroke-linecap="${cap}" opacity="0.24"/>`;
+        }
+        out += `<g opacity="${alpha}">`;
+        out += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${isSel ? w + 2.5 : w}" stroke-linecap="${cap}" ${interactive ? `data-arc-id="${item.id}" style="cursor:pointer;"` : ''}/>`;
+        // Cross-day rounded cap on non-crossing end (inside same opacity group to avoid double-blend crescent)
+        if (item.crossFromPrev) {
+          const pe = polar(cx, cy, r, item.end);
+          out += `<circle cx="${pe.x}" cy="${pe.y}" r="${(isSel ? w + 2.5 : w) / 2}" fill="${col}" pointer-events="none"/>`;
+        }
+        if (item.crossToNext) {
+          const ps = polar(cx, cy, r, item.start);
+          out += `<circle cx="${ps.x}" cy="${ps.y}" r="${(isSel ? w + 2.5 : w) / 2}" fill="${col}" pointer-events="none"/>`;
+        }
+        out += `</g>`;
+        // Specular center gloss line
+        if (!dimmed) {
+          out += `<path d="${d}" fill="none" stroke="#ffffff" stroke-width="${Math.max(1.8, w * 0.2)}" stroke-linecap="${cap}" opacity="${skin.dark ? 0.18 : 0.28}" pointer-events="none"/>`;
+        }
+        // Cross-day marker dot on crossing 00:00 / 24:00 cut end
+        if (item.crossFromPrev) {
+          const ps = polar(cx, cy, r, item.start + 6);
+          out += `<circle cx="${ps.x}" cy="${ps.y}" r="2.2" fill="#fff" opacity="0.92" pointer-events="none"/>`;
+        }
+        if (item.crossToNext) {
+          const pe = polar(cx, cy, r, item.end - 8);
+          out += `<circle cx="${pe.x}" cy="${pe.y}" r="2.2" fill="#fff" opacity="0.92" pointer-events="none"/>`;
+        }
+        // Selected drag handles
+        if (isSel) {
+          const pStart = polar(cx, cy, r, item.start);
+          const pEnd = polar(cx, cy, r, item.end);
+          out += `
+            <circle cx="${pStart.x}" cy="${pStart.y}" r="9" fill="#fff" stroke="${col}" stroke-width="3.2" data-handle="start" data-arc-id="${item.id}" style="cursor:grab;"/>
+            <circle cx="${pEnd.x}" cy="${pEnd.y}" r="9" fill="#fff" stroke="${col}" stroke-width="3.2" data-handle="end" data-arc-id="${item.id}" style="cursor:grab;"/>
+          `;
+        }
+        return out;
+      };
+
+      // ===== SCHEME A: Smart 3-Lane Anti-Overlap =====
+      if (scheme === 'A') {
+        const radii = [outR, midR, inR];
+        const widths = [15.5, 14.5, 13.5];
+        for (let i = 0; i < 3; i++) {
+          const dim = interactive && state.focusedLane !== null && state.focusedLane !== i;
+          body += `<circle cx="${cx}" cy="${cy}" r="${radii[i]}" fill="none" stroke="${skin.laneColors[i]}" stroke-width="${widths[i]}" opacity="${dim ? skin.trackOpacity * 0.4 : skin.trackOpacity}"/>`;
+        }
+        // Non-timed habit beads along inner bezel edge
+        const hR = inR - 13;
+        state.data.habits.filter(h => h.val > 0).forEach(h => {
+          const p = polar(cx, cy, hR, h.minute);
+          body += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.4" fill="${skin.laneColors[1]}" stroke="${skin.canvas}" stroke-width="1.2" opacity="${h.done ? 0.95 : 0.45}"/>`;
+        });
+        const laned = assignLanes(events, 3);
+        laned.forEach(item => {
+          const arcCol = item.customColor ? item.color : skin.laneColors[item.lane];
+          body += drawArc(item, radii[item.lane], widths[item.lane], arcCol, item.lane);
+        });
+      }
+
+      // ===== SCHEME B: Dual Schedule Lanes + Inner Green Habit Star-Track =====
+      if (scheme === 'B') {
+        const radii = [outR, midR, inR];
+        const widths = [16, 15, 12.5];
+        const trackCols = [skin.laneColors[0], skin.laneColors[2], skin.laneColors[1]];
+        for (let i = 0; i < 3; i++) {
+          const dim = interactive && state.focusedLane !== null && state.focusedLane !== i;
+          body += `<circle cx="${cx}" cy="${cy}" r="${radii[i]}" fill="none" stroke="${trackCols[i]}" stroke-width="${widths[i]}" opacity="${dim ? skin.trackOpacity * 0.4 : skin.trackOpacity}"/>`;
+        }
+        const scheds = events.filter(e => e.kind === 'event');
+        const timers = events.filter(e => e.kind === 'timer');
+        assignLanes(scheds, 2).forEach(item => {
+          const arcCol = item.customColor ? item.color : trackCols[item.lane];
+          body += drawArc(item, radii[item.lane], widths[item.lane], arcCol, item.lane);
+        });
+        timers.forEach(item => {
+          body += drawArc(item, inR, widths[2], skin.laneColors[1], 2);
+        });
+        // Habit capsule pearls right on inner green track
+        state.data.habits.forEach(h => {
+          const p = polar(cx, cy, inR, h.minute);
+          body += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${h.done ? 6 : 4.2}" fill="${h.done ? skin.laneColors[1] : skin.canvas}" stroke="${skin.laneColors[1]}" stroke-width="2" opacity="0.95"/>`;
+        });
+      }
+
+      // ===== SCHEME C: Single Wide Glass Ring with Radial Sub-lanes =====
+      if (scheme === 'C') {
+        const mainR = 98, mainW = 36;
+        // Subtle outer habit completion progress hairline
+        const doneCount = state.data.habits.filter(h => h.done).length;
+        const hRatio = state.data.habits.length ? doneCount / state.data.habits.length : 0;
+        const focusHabit = interactive && state.focusedLane === 1;
+        const dimHabit = interactive && state.focusedLane === 0;
+        const dimMain = interactive && state.focusedLane === 1;
+        body += `<circle cx="${cx}" cy="${cy}" r="122" fill="none" stroke="${skin.laneColors[1]}" stroke-width="${focusHabit ? 4.5 : 3}" opacity="${dimHabit ? 0.06 : 0.16}"/>`;
+        if (hRatio > 0) {
+          body += `<path d="${arcPath(cx, cy, 122, 0, Math.max(20, hRatio * 1438))}" fill="none" stroke="${skin.laneColors[1]}" stroke-width="${focusHabit ? 4.8 : 3}" stroke-linecap="round" opacity="${dimHabit ? 0.18 : 0.92}"/>`;
+        }
+        // Main wide frosted track
+        body += `<circle cx="${cx}" cy="${cy}" r="${mainR}" fill="none" stroke="${skin.ink}" stroke-width="${mainW}" opacity="${dimMain ? 0.025 : (skin.dark ? 0.08 : 0.045)}"/>`;
+        body += `<circle cx="${cx}" cy="${cy}" r="${mainR + mainW/2}" fill="none" stroke="${skin.ink}" stroke-width="0.8" opacity="${dimMain ? 0.035 : 0.08}"/>`;
+        body += `<circle cx="${cx}" cy="${cy}" r="${mainR - mainW/2}" fill="none" stroke="${skin.ink}" stroke-width="0.8" opacity="${dimMain ? 0.035 : 0.08}"/>`;
+        const placed = assignSubLanes(events);
+        placed.forEach(item => {
+          const gap = 2.5;
+          const subW = (mainW - 6 - (item.cols - 1) * gap) / item.cols;
+          const rStart = mainR + (mainW - 6) / 2 - subW / 2;
+          const r = rStart - item.col * (subW + gap);
+          const col = item.kind === 'timer' ? skin.laneColors[1] : (item.color || skin.laneColors[item.col % 3]);
+          body += drawArc(item, r, Math.max(6.5, subW), col, 0);
+        });
+      }
+
+      // Live "drag-to-draw new arc" preview!
+      if (interactive && state.drag && state.drag.type === 'draw' && state.drag.curEnd > state.drag.curStart + 8) {
+        const dNew = arcPath(cx, cy, scheme === 'C' ? 98 : midR, state.drag.curStart, state.drag.curEnd);
+        body += `<path d="${dNew}" fill="none" stroke="#8B5CF6" stroke-width="15" stroke-linecap="round" opacity="0.65" stroke-dasharray="1 0"/>`;
+        const ps = polar(cx, cy, scheme === 'C' ? 98 : midR, state.drag.curStart);
+        const pe = polar(cx, cy, scheme === 'C' ? 98 : midR, state.drag.curEnd);
+        body += `<circle cx="${ps.x}" cy="${ps.y}" r="6" fill="#fff" stroke="#8B5CF6" stroke-width="2.5"/>`;
+        body += `<circle cx="${pe.x}" cy="${pe.y}" r="6" fill="#fff" stroke="#8B5CF6" stroke-width="2.5"/>`;
+      }
+
+      // ===== Translucent Purple Glass Pointer (10px sharp blade, never bloats!) =====
+      const deg = (pointerMin / 1440) * 360;
+      const isScrub = interactive && state.scrubMinute != null;
+      const bw = isScrub ? 11.5 : 9.5;
+      const bladeTop = cy - 130;
+      const bladeH = 74;
+      body += `
+        <g transform="rotate(${deg.toFixed(3)} ${cx} ${cy})" ${interactive ? 'data-pointer="true" style="cursor:grab;"' : ''}>
+          ${interactive ? `<rect x="${cx - 19}" y="${bladeTop - 8}" width="38" height="${bladeH + 16}" fill="transparent"/>` : ''}
+          <rect x="${cx - bw/2}" y="${bladeTop}" width="${bw}" height="${bladeH}" rx="${bw/2}" fill="url(#needleGrad-${uid})" stroke="rgba(255,255,255,0.88)" stroke-width="1.15" filter="url(#glow-${uid})"/>
+          <rect x="${cx - bw/2 + 2}" y="${bladeTop + 7}" width="1.9" height="${bladeH - 14}" rx="1" fill="rgba(255,255,255,0.62)" pointer-events="none"/>
+          <circle cx="${cx}" cy="${bladeTop + 6.5}" r="${isScrub ? 3.8 : 3.1}" fill="#ffffff" stroke="${skin.needle[1]}" stroke-width="1.7" pointer-events="none"/>
+        </g>
+      `;
+
+      svgEl.innerHTML = `<defs>${defs}</defs>${body}`;
+    }
+
+    // ===== Render Full Phone UI =====
+    function renderPhone() {
+      const skin = getSkin();
+      const screen = document.getElementById('phoneScreen');
+      screen.style.setProperty('--p-canvas', skin.canvas);
+      screen.style.setProperty('--p-ink', skin.ink);
+      screen.style.setProperty('--p-ink-2', skin.ink2);
+      screen.style.setProperty('--p-ink-3', skin.ink3);
+      screen.style.setProperty('--p-card', skin.card);
+      screen.style.setProperty('--p-inset', skin.inset);
+      screen.style.setProperty('--p-glass', skin.glass);
+      screen.style.setProperty('--p-glass-solid', skin.glassSolid);
+      screen.style.setProperty('--p-glass-border', skin.glassBorder);
+      screen.classList.toggle('dark-theme', skin.dark);
+      screen.classList.toggle('paper-tex', skin.paper);
+
+      document.getElementById('statusClock').textContent = fmtTime(state.nowMinute);
+      document.getElementById('phoneDateSub').textContent = state.data.sub;
+
+      // All-day / multi-day strip
+      const strip = document.getElementById('alldayStrip');
+      strip.innerHTML = state.data.allDay.map(a => `
+        <span class="allday-chip" style="background:${a.color}1e;color:${skin.dark ? '#fff' : a.color};border-color:${a.color}38;" onclick="showToast('跨天/全天条停泊在表盘上方，不挤占 24h 时刻环')">
+          <span class="dot" style="background:${a.color};"></span>${a.title}
+          <span style="opacity:0.75;font-size:9px;">· ${a.badge}</span>
+        </span>
+      `).join('');
+
+      // 4 Corner Complications
+      const cStyle = state.cornerStyle;
+      const cls = cStyle === 'off' ? 'hidden-slot' : (cStyle === 'arc' ? 'style-arc' : '');
+
+      const topRem = state.data.reminders[0];
+      const tl = document.getElementById('cornerTL');
+      tl.className = `corner-slot tl ${cls}`;
+      tl.innerHTML = topRem
+        ? `<span style="font-size:14px;">🔔</span><span class="c-text"><span class="c-label" style="color:${topRem.color};opacity:1;">${topRem.days}天后提醒</span><span class="c-val">${topRem.title}</span></span>`
+        : `<span style="font-size:14px;">🔔</span><span class="c-text"><span class="c-label">提醒雷达</span><span class="c-val">+ 记提醒</span></span>`;
+
+      const doneH = state.data.habits.filter(h => h.done).length;
+      const totH = state.data.habits.length;
+      const tr = document.getElementById('cornerTR');
+      tr.className = `corner-slot tr ${cls}`;
+      const dash = Math.round((doneH / Math.max(1, totH)) * 56.5);
+      tr.innerHTML = `<span class="c-text right"><span class="c-label">今日习惯</span><span class="c-val">${doneH}/${totH} 已成</span></span>
+        <svg width="24" height="24" viewBox="0 0 24 24" style="flex-shrink:0;">
+          <circle cx="12" cy="12" r="9" fill="none" stroke="rgba(50,213,131,0.22)" stroke-width="3"/>
+          <circle cx="12" cy="12" r="9" fill="none" stroke="#32D583" stroke-width="3" stroke-linecap="round" stroke-dasharray="${dash} 60" transform="rotate(-90 12 12)"/>
+        </svg>`;
+
+      const moodObj = MOODS.find(m => m.id === state.data.mood) || MOODS[1];
+      const bl = document.getElementById('cornerBL');
+      bl.className = `corner-slot bl ${cls}`;
+      bl.innerHTML = `${moodOrbSVG(moodObj.id, 24)}<span class="c-text"><span class="c-label">心情笑脸</span><span class="c-val">${moodObj.short}</span></span>`;
+
+      const br = document.getElementById('cornerBR');
+      br.className = `corner-slot br ${cls}`;
+      if (state.data.shiftMode === 'office') {
+        const ot = state.data.overtime;
+        const unitLabel = ot.mode === 'leave' ? `可调休 ${ot.monthHours}h` : `加班费 ¥${Math.round(ot.monthHours * ot.hourlyRate)}`;
+        br.innerHTML = `<span class="c-text right"><span class="c-label" style="color:#D97706;opacity:1;">${ot.todayHours > 0 ? `今日+${ot.todayHours}h` : '记加班'}</span><span class="c-val">${unitLabel}</span></span><span style="font-size:14px;">⚡</span>`;
+      } else if (state.data.shiftMode === 'shift') {
+        const sb = state.data.shiftBlock;
+        br.innerHTML = `<span class="c-text right"><span class="c-label" style="color:#2FA4FF;opacity:1;">今日班次</span><span class="c-val">${sb.name} ${fmtTime(sb.start).slice(0,2)}-${fmtTime(sb.end).slice(0,2)}</span></span><span style="font-size:13px;">🔄</span>`;
+      } else {
+        br.innerHTML = `<span class="c-text right"><span class="c-label" style="color:#8B5CF6;opacity:1;">下节/专注</span><span class="c-val">番茄 25:00</span></span><span style="font-size:13px;">🎓</span>`;
+      }
+
+      // Main Dial SVG
+      buildDialSVG(document.getElementById('dialSvg'), state.scheme, { interactive: true, uid: 'main' });
+
+      // Center Readout
+      const center = document.getElementById('dialCenter');
+      const liveEvts = state.data.events.map(e => (state.drag && state.drag.id === e.id && state.drag.curStart != null) ? { ...e, start: state.drag.curStart, end: state.drag.curEnd } : e);
+      const sel = liveEvts.find(e => e.id === state.selectedId);
+
+      // Compute busy hours
+      const ivs = liveEvts.map(e => [e.start, e.end]).sort((a,b) => a[0] - b[0]);
+      const merged = [];
+      for (const iv of ivs) {
+        if (merged.length && iv[0] <= merged[merged.length - 1][1]) merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], iv[1]);
+        else merged.push([...iv]);
+      }
+      const busyMin = merged.reduce((s, x) => s + (x[1] - x[0]), 0);
+      const freeH = Math.max(0, (1440 - busyMin) / 60).toFixed(1);
+
+      if (state.drag && state.drag.type === 'draw') {
+        const dur = Math.max(15, state.drag.curEnd - state.drag.curStart);
+        center.innerHTML = `
+          <div class="center-eyebrow" style="color:var(--brand-violet);">拖画新日程</div>
+          <div class="center-clock" style="font-size:21px;color:var(--brand-violet);">${fmtTime(state.drag.curStart)}–${fmtTime(state.drag.curEnd)}</div>
+          <div class="center-sub">时长 ${(dur / 60).toFixed(1)}h · 松手填写</div>
+        `;
+      } else if (sel) {
+        const dur = Math.max(15, sel.end - sel.start);
+        center.innerHTML = `
+          <div class="center-eyebrow" style="color:${sel.color};">${sel.spanTag || (sel.kind === 'timer' ? '专注/运动' : '日程')}</div>
+          <div style="font-size:13.5px;font-weight:800;line-height:1.2;max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${sel.title}</div>
+          <div style="font-size:12px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums;color:${skin.ink2};">${fmtTime(sel.start)}–${fmtTime(sel.end)}</div>
+          <div class="center-sub">${(dur/60).toFixed(1)}h · 拖白点调时</div>
+        `;
+      } else if (state.scrubMinute != null) {
+        const m = snap(state.scrubMinute, 5);
+        const hits = liveEvts.filter(e => m >= e.start && m <= e.end);
+        center.innerHTML = `
+          <div class="center-eyebrow" style="color:var(--brand-violet);">指针巡航 · 点空白归位</div>
+          <div class="center-clock" style="color:var(--brand-violet);">${fmtTime(m)}</div>
+          <div class="center-next" style="${hits.length ? 'background:rgba(139,92,246,0.14);color:#7c3aed;' : ''}">${hits.length ? (hits.length > 1 ? `${hits[0].title} +${hits.length-1}` : hits[0].title) : '此刻空闲 · 可新建'}</div>
+        `;
+      } else {
+        const cur = liveEvts.find(e => state.nowMinute >= e.start && state.nowMinute < e.end && !e.done);
+        const nxt = liveEvts.filter(e => e.start > state.nowMinute && !e.done).sort((a,b) => a.start - b.start)[0];
+        if (state.centerMode === 'minimal') {
+          center.innerHTML = `
+            <div class="center-clock">${fmtTime(state.nowMinute)}</div>
+            <div class="center-sub">自由 ${freeH}h</div>
+          `;
+        } else if (state.centerMode === 'remain') {
+          const sb = state.data.shiftBlock;
+          const remainMin = cur ? (cur.end - state.nowMinute) : (sb && state.nowMinute < sb.end ? sb.end - state.nowMinute : (nxt ? nxt.start - state.nowMinute : 0));
+          const lbl = cur ? `正在 · ${cur.title}` : (sb && state.nowMinute < sb.end ? `距下班还剩` : (nxt ? `距 ${nxt.title}` : '今日已全部完成'));
+          const rh = Math.floor(remainMin / 60), rm = Math.round(remainMin % 60);
+          center.innerHTML = `
+            <div class="center-eyebrow">${lbl}</div>
+            <div class="center-clock" style="font-size:27px;">${rh > 0 ? `${rh}h${String(rm).padStart(2,'0')}m` : `${rm}m`}</div>
+            <div class="center-sub">此刻 ${fmtTime(state.nowMinute)}</div>
+          `;
+        } else {
+          // smart
+          let nextPill = `自由 ${freeH}h`;
+          if (cur) nextPill = `进行中 · ${cur.title}`;
+          else if (nxt) {
+            const diff = Math.round(nxt.start - state.nowMinute);
+            const dt = diff >= 60 ? `${Math.floor(diff/60)}h${diff%60 ? diff%60+'m' : ''}` : `${diff}m`;
+            nextPill = `${dt}后 · ${nxt.title}`;
+          }
+          center.innerHTML = `
+            <div class="center-clock">${fmtTime(state.nowMinute)}</div>
+            <div class="center-next">${nextPill}</div>
+            <div class="center-sub">${liveEvts.length} 段安排 · 自由 ${freeH}h</div>
+          `;
+        }
+      }
+
+      // Dynamic Bar Slot under dial
+      const bar = document.getElementById('dialBarSlot');
+      if (sel) {
+        bar.innerHTML = `
+          <div class="inspector-card">
+            <div class="insp-head">
+              <div class="insp-title"><span class="dot" style="background:${sel.color};"></span>${sel.title}</div>
+              <span class="insp-time">${fmtTime(sel.start)}–${fmtTime(sel.end)}</span>
+            </div>
+            <div class="insp-actions">
+              <button class="mini-btn" onclick="nudgeSelected(-15)">-15分</button>
+              <button class="mini-btn" onclick="nudgeSelected(15)">+15分</button>
+              <button class="mini-btn green" onclick="toggleDone('${sel.id}')">${sel.done ? '未完成' : '✓ 完成'}</button>
+              <button class="mini-btn danger" onclick="deleteEvent('${sel.id}')">删除</button>
+              <button class="mini-btn" style="margin-left:auto;" onclick="clearSelection()">收起</button>
+            </div>
+          </div>
+        `;
+      } else if (state.scrubMinute != null) {
+        const sm = snap(state.scrubMinute, 15);
+        const hits = liveEvts.filter(e => sm >= e.start && sm <= e.end);
+        bar.innerHTML = `
+          <div class="inspector-card">
+            <div class="insp-head">
+              <div class="insp-title" style="color:var(--brand-violet);">📍 指针停在 ${fmtTime(sm)}</div>
+              <span class="insp-time">${hits.length ? `${hits.length} 条重叠` : '空闲时段'}</span>
+            </div>
+            <div class="insp-actions">
+              <button class="mini-btn coral" onclick="openQuickEventSheet(${sm}, ${Math.min(1440, sm + 60)})">＋ ${fmtTime(sm)} 新建日程</button>
+              ${hits.length ? `<button class="mini-btn" onclick="selectEvent('${hits[0].id}')">编辑「${hits[0].title.slice(0,5)}」</button>` : ''}
+              <button class="mini-btn accent" style="margin-left:auto;" onclick="resetPointer()">回此刻</button>
+            </div>
+          </div>
+        `;
+      } else {
+        const pills = state.scheme === 'A'
+          ? [['泳道 1', skin.laneColors[0], 0], ['泳道 2（自动避让）', skin.laneColors[1], 1], ['泳道 3', skin.laneColors[2], 2]]
+          : state.scheme === 'B'
+          ? [['主日程环', skin.laneColors[0], 0], ['重叠副环', skin.laneColors[2], 1], ['习惯星轨', skin.laneColors[1], 2]]
+          : [['24h 宽主环（重叠自动分栏）', skin.laneColors[0], 0], ['外圈习惯进度', skin.laneColors[1], 1]];
+        bar.innerHTML = `
+          <div class="legend-row">
+            ${pills.map(([label, col, idx]) => {
+              const act = state.focusedLane === idx;
+              return `<button class="legend-pill ${act ? 'active' : ''}" style="${act ? `background:${col};` : ''}" onclick="toggleFocusLane(${idx})">
+                <span class="dot" style="background:${act ? '#fff' : col};"></span>${label}
+              </button>`;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      // Event list preview
+      const sortedList = [...liveEvts].sort((a,b) => a.start - b.start);
+      document.getElementById('listTitle').textContent = `今日时间块（${sortedList.length}）`;
+      document.getElementById('phoneEventList').innerHTML = sortedList.slice(0, 4).map(e => `
+        <div class="evt-row ${e.id === state.selectedId ? 'selected' : ''} ${e.done ? 'done' : ''}" onclick="selectEvent('${e.id}')">
+          <div class="evt-bar" style="background:${e.color};"></div>
+          <div class="evt-meta">
+            <div class="evt-name">${e.title}${e.spanTag ? `<span class="evt-tag">${e.spanTag}</span>` : ''}</div>
+            <div class="evt-sub">${fmtTime(e.start)}–${fmtTime(e.end)} · ${((e.end - e.start)/60).toFixed(1)}h</div>
+          </div>
+          <button class="evt-check" style="color:${e.color};background:${e.done ? e.color : 'transparent'};" onclick="event.stopPropagation();toggleDone('${e.id}')">
+            <span style="color:#fff;">${e.done ? '✓' : ''}</span>
+          </button>
+        </div>
+      `).join('') + (sortedList.length > 4 ? `<div style="text-align:center;font-size:10.5px;color:${skin.ink3};padding-top:2px;">向下滚动还有 ${sortedList.length - 4} 条…</div>` : '');
+
+      // Rationale & Compare
+      document.getElementById('schemeRationale').innerHTML = SCHEME_META[state.scheme].rationale;
+      renderCompareCards();
+    }
+
+    function renderCompareCards() {
+      const grid = document.getElementById('compareGrid');
+      const skin = getSkin();
+      grid.innerHTML = ['A', 'B', 'C'].map(k => {
+        const m = SCHEME_META[k];
+        return `
+          <div class="cmp-card ${state.scheme === k ? 'active' : ''}">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="font-size:15px;">${m.title}</strong>
+              <span class="${k === 'A' ? 'rec-tag' : 'free-tag'}">${m.tag}</span>
+            </div>
+            <div class="cmp-preview" style="background:${skin.canvas};border-radius:24px;border:1px solid var(--line);padding:6px;">
+              <svg id="cmpSvg-${k}" viewBox="0 0 344 344" style="width:100%;height:100%;"></svg>
+            </div>
+            <div class="score-list">
+              ${m.scores.map(([lbl, val]) => `
+                <div class="score-row">
+                  <span>${lbl}</span>
+                  <div class="score-track"><div class="score-fill" style="width:${val}%;background:${k === 'A' ? '#8B5CF6' : (k === 'B' ? '#32D583' : '#2FA4FF')};"></div></div>
+                  <span style="font-weight:700;text-align:right;">${val}</span>
+                </div>
+              `).join('')}
+            </div>
+            <button class="ctrl-pill ${state.scheme === k ? 'violet active' : 'action'}" style="justify-content:center;margin-top:auto;" onclick="scrollAndRun(() => setScheme('${k}'))">
+              ${state.scheme === k ? '✓ 正在上方手机试玩' : '载入上方手机试玩'}
+            </button>
+          </div>
+        `;
+      }).join('');
+      ['A', 'B', 'C'].forEach(k => buildDialSVG(document.getElementById(`cmpSvg-${k}`), k, { interactive: false, uid: `cmp-${k}` }));
+    }
+
+    // ===== Direct Pointer Interaction on Main Dial =====
+    const dialSvg = document.getElementById('dialSvg');
+    function getSvgPoint(ev) {
+      const rect = dialSvg.getBoundingClientRect();
+      return {
+        x: ((ev.clientX - rect.left) / rect.width) * 344,
+        y: ((ev.clientY - rect.top) / rect.height) * 344
+      };
+    }
+
+    dialSvg.addEventListener('pointerdown', (ev) => {
+      const pt = getSvgPoint(ev);
+      const dist = Math.hypot(pt.x - 172, pt.y - 172);
+      const target = ev.target;
+      const handle = target.getAttribute && target.getAttribute('data-handle');
+      const arcId = target.getAttribute && target.getAttribute('data-arc-id');
+      const isPointer = target.closest && target.closest('[data-pointer="true"]');
+
+      if (handle && arcId) {
+        const e = state.data.events.find(x => x.id === arcId);
+        if (!e) return;
+        state.drag = { type: handle, id: arcId, origStart: e.start, origEnd: e.end, curStart: e.start, curEnd: e.end, moved: false, sx: pt.x, sy: pt.y };
+        dialSvg.setPointerCapture(ev.pointerId);
+        return;
+      }
+      if (isPointer) {
+        state.drag = { type: 'pointer', moved: false, sx: pt.x, sy: pt.y };
+        dialSvg.setPointerCapture(ev.pointerId);
+        return;
+      }
+      if (arcId) {
+        const e = state.data.events.find(x => x.id === arcId);
+        if (!e) return;
+        const sm = pointToMinute(pt.x, pt.y, 172, 172);
+        state.drag = { type: 'move', id: arcId, origStart: e.start, origEnd: e.end, curStart: e.start, curEnd: e.end, startMin: sm, moved: false, sx: pt.x, sy: pt.y };
+        dialSvg.setPointerCapture(ev.pointerId);
+        return;
+      }
+      // Empty space on track band: hold+drag = draw new arc; simple click = auto-reset pointer!
+      if (dist >= 58 && dist <= 132) {
+        const sm = snap(pointToMinute(pt.x, pt.y, 172, 172), 15);
+        state.drag = { type: 'draw-pending', startMin: sm, curStart: sm, curEnd: sm, moved: false, sx: pt.x, sy: pt.y };
+        dialSvg.setPointerCapture(ev.pointerId);
+      } else {
+        // Outside ring tap -> instant reset pointer & selection!
+        handleBlankTap();
+      }
+    });
+
+    dialSvg.addEventListener('pointermove', (ev) => {
+      if (!state.drag) return;
+      const pt = getSvgPoint(ev);
+      if (Math.hypot(pt.x - state.drag.sx, pt.y - state.drag.sy) > 6) {
+        state.drag.moved = true;
+      }
+      if (!state.drag.moved) return;
+
+      const curMin = pointToMinute(pt.x, pt.y, 172, 172);
+      if (state.drag.type === 'pointer') {
+        state.selectedId = null;
+        state.scrubMinute = curMin;
+        renderPhone();
+      } else if (state.drag.type === 'start') {
+        state.drag.curStart = Math.max(0, Math.min(state.drag.origEnd - 15, snap(curMin, 15)));
+        renderPhone();
+      } else if (state.drag.type === 'end') {
+        state.drag.curEnd = Math.min(1440, Math.max(state.drag.origStart + 15, snap(curMin, 15)));
+        renderPhone();
+      } else if (state.drag.type === 'move') {
+        if (state.selectedId !== state.drag.id) state.selectedId = state.drag.id;
+        let delta = curMin - state.drag.startMin;
+        if (delta > 720) delta -= 1440;
+        if (delta < -720) delta += 1440;
+        const dSnap = Math.round(delta / 15) * 15;
+        const dur = state.drag.origEnd - state.drag.origStart;
+        const ns = Math.max(0, Math.min(1440 - dur, state.drag.origStart + dSnap));
+        state.drag.curStart = ns;
+        state.drag.curEnd = ns + dur;
+        renderPhone();
+      } else if (state.drag.type === 'draw-pending' || state.drag.type === 'draw') {
+        state.drag.type = 'draw';
+        state.selectedId = null;
+        state.scrubMinute = null;
+        const m = snap(curMin, 15);
+        state.drag.curStart = Math.min(state.drag.startMin, m);
+        state.drag.curEnd = Math.max(state.drag.startMin + 15, m);
+        renderPhone();
+      }
+    });
+
+    dialSvg.addEventListener('pointerup', () => {
+      if (!state.drag) return;
+      const d = state.drag;
+      state.drag = null;
+
+      if (!d.moved) {
+        if (d.type === 'move') {
+          state.scrubMinute = null;
+          state.selectedId = (state.selectedId === d.id) ? null : d.id;
+          renderPhone();
+        } else if (d.type === 'pointer') {
+          if (state.scrubMinute != null) resetPointer();
+          else { state.scrubMinute = state.nowMinute; renderPhone(); }
+        } else if (d.type === 'draw-pending') {
+          handleBlankTap();
+        }
+        return;
+      }
+
+      if (d.type === 'start' || d.type === 'end' || d.type === 'move') {
+        const e = state.data.events.find(x => x.id === d.id);
+        if (e) {
+          e.start = d.curStart;
+          e.end = d.curEnd;
+          showToast(`已调整「${e.title}」至 ${fmtTime(e.start)}–${fmtTime(e.end)}`);
+        }
+        renderPhone();
+      } else if (d.type === 'draw') {
+        const s = d.curStart, e = Math.max(s + 30, d.curEnd);
+        renderPhone();
+        openQuickEventSheet(s, Math.min(1440, e));
+      }
+    });
+
+    dialSvg.addEventListener('pointercancel', () => {
+      if (!state.drag) return;
+      state.drag = null;
+      renderPhone();
+    });
+
+    function handleBlankTap() {
+      const hadState = state.scrubMinute != null || state.selectedId != null || state.focusedLane != null;
+      state.scrubMinute = null;
+      state.selectedId = null;
+      state.focusedLane = null;
+      renderPhone();
+      if (hadState) showToast(`已自动归位 · 此刻 ${fmtTime(state.nowMinute)}`);
+    }
+
+    document.getElementById('dialCenter').addEventListener('click', () => {
+      if (state.scrubMinute != null || state.selectedId != null) {
+        handleBlankTap();
+        return;
+      }
+      const order = ['smart', 'remain', 'minimal'];
+      const next = order[(order.indexOf(state.centerMode) + 1) % order.length];
+      setCenterMode(next);
+      showToast(`圆心切换：${next === 'smart' ? '智能下一件' : next === 'remain' ? '当前剩余' : '极简时钟'}`);
+    });
+
+    // ===== Lightweight In-Phone Popovers & Compact Sheet =====
+    function openOverlay(html, isPopover = true) {
+      if (!isPopover) {
+        const toast = document.getElementById('phoneToast');
+        if (toast) toast.classList.remove('show');
+      }
+      const bd = document.getElementById('phoneBackdrop');
+      bd.className = `phone-backdrop open ${isPopover ? 'popover-mode' : ''}`;
+      document.getElementById('phoneOverlayContent').innerHTML = html;
+    }
+    function closeOverlay(ev) {
+      if (ev && ev.target && ev.target.closest && ev.target.closest('.inphone-popover, .inphone-compact-sheet')) return;
+      document.getElementById('phoneBackdrop').classList.remove('open');
+    }
+
+    function openMoodPopover(ev) {
+      if (ev) ev.stopPropagation();
+      openOverlay(`
+        <div class="inphone-popover" style="margin-top:340px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+            <strong style="font-size:13px;">原地投一颗心情笑脸球</strong>
+            <span style="font-size:10.5px;opacity:0.6;">Tier 1 气泡 · 不弹全屏</span>
+          </div>
+          <div class="mood-picker-row">
+            ${MOODS.map(m => `
+              <button class="mood-pick-btn ${state.data.mood === m.id ? 'active' : ''}" onclick="pickMood('${m.id}')">
+                ${moodOrbSVG(m.id, 38)}
+                <span>${m.short}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `, true);
+    }
+    function pickMood(id) {
+      state.data.mood = id;
+      const m = MOODS.find(x => x.id === id);
+      closeOverlay();
+      renderPhone();
+      showToast(`已投入「${m.short}」笑脸球到玻璃罐`);
+    }
+
+    function openHabitPopover(ev) {
+      if (ev) ev.stopPropagation();
+      openOverlay(`
+        <div class="inphone-popover" style="margin-top:118px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong style="font-size:13px;">今日习惯快捷打卡</strong>
+            <span style="font-size:10.5px;opacity:0.6;">点一下直接 +1 入罐</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:7px;">
+            ${state.data.habits.map(h => `
+              <div style="display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:12px;background:var(--p-card);">
+                <span style="font-size:16px;">${h.icon}</span>
+                <div style="flex:1;">
+                  <div style="font-size:12px;font-weight:700;">${h.name}</div>
+                  <div style="font-size:10px;opacity:0.65;">${h.val}/${h.goal} ${h.unit}</div>
+                </div>
+                <button class="mini-btn ${h.done ? 'green' : 'accent'}" onclick="tapHabit('${h.id}')">
+                  ${h.done ? '✓ 已达成' : `+${h.step}${h.unit}`}
+                </button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `, true);
+    }
+    function tapHabit(id) {
+      const h = state.data.habits.find(x => x.id === id);
+      if (!h) return;
+      if (h.goal === 1) { h.done = !h.done; h.val = h.done ? 1 : 0; }
+      else { h.val = Math.min(h.goal + h.step * 2, h.val + h.step); h.done = h.val >= h.goal; }
+      renderPhone();
+      openHabitPopover();
+      showToast(`${h.icon} ${h.name} ${h.val}/${h.goal}${h.unit}`);
+    }
+
+    function openReminderPopover(ev) {
+      if (ev) ev.stopPropagation();
+      openOverlay(`
+        <div class="inphone-popover" style="margin-top:118px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong style="font-size:13px;">🔔 临近提醒雷达（日历联动）</strong>
+            <span style="font-size:10px;opacity:0.6;">远期藏日历 · 临近浮上角标</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;">
+            ${state.data.reminders.map(r => `
+              <div style="display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:12px;background:var(--p-card);">
+                <span class="dot" style="background:${r.color};width:8px;height:8px;"></span>
+                <div style="flex:1;">
+                  <div style="font-size:12px;font-weight:700;">${r.title}</div>
+                  <div style="font-size:10px;opacity:0.65;">${r.repeat}</div>
+                </div>
+                <span style="font-size:11px;font-weight:800;color:${r.color};">${r.days}天后</span>
+              </div>
+            `).join('')}
+          </div>
+          <div style="display:flex;gap:6px;">
+            <input id="newRemTitle" class="p-input" placeholder="如：3天后续签合同 / 取快递" style="flex:1;padding:7px 9px;font-size:12px;"/>
+            <button class="mini-btn accent" onclick="addQuickReminder()">+ 2天后</button>
+          </div>
+        </div>
+      `, true);
+    }
+    function addQuickReminder() {
+      const inp = document.getElementById('newRemTitle');
+      const t = (inp.value || '').trim() || '还朋友书';
+      state.data.reminders.unshift({ id: 'r-' + Date.now(), title: t, days: 2, color: '#8B5CF6', repeat: '单次提醒' });
+      renderPhone();
+      openReminderPopover();
+      showToast(`已添加提醒：2天后「${t}」`);
+    }
+
+    function openWorkPopover(ev) {
+      if (ev) ev.stopPropagation();
+      if (state.data.shiftMode === 'shift') {
+        const shifts = [
+          { name: '白班', start: 480, end: 1200, color: '#2FA4FF' },
+          { name: '早班', start: 420, end: 900, color: '#32D583' },
+          { name: '中班', start: 840, end: 1320, color: '#FFB020' },
+          { name: '夜班', start: 1200, end: 1440, color: '#8B5CF6' },
+          { name: '休息', start: 0, end: 0, color: '#8c93a8' }
+        ];
+        openOverlay(`
+          <div class="inphone-popover" style="margin-top:320px;">
+            <strong style="font-size:13px;display:block;margin-bottom:8px;">快速调整今日班次（不影响后续循环）</strong>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${shifts.map(s => `<button class="mini-btn" style="background:${s.color}22;color:${s.color};padding:8px 12px;" onclick='setTodayShift(${JSON.stringify(s)})'>${s.name}</button>`).join('')}
+            </div>
+          </div>
+        `, true);
+        return;
+      }
+      const ot = state.data.overtime;
+      openOverlay(`
+        <div class="inphone-popover" style="margin-top:300px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="font-size:13px;">⚡ 5×8 轻记加班</strong>
+            <span style="font-size:10.5px;color:#D97706;font-weight:700;">今日 +${ot.todayHours}h · 本月 ${ot.monthHours}h</span>
+          </div>
+          <div style="font-size:11px;opacity:0.7;margin-bottom:8px;">常规 9–18 点不占表盘主环，只把加班段点亮成外缘琥珀弧：</div>
+          <div style="display:flex;gap:6px;margin-bottom:10px;">
+            <button class="mini-btn" style="flex:1;padding:8px;" onclick="quickAddOvertime(0.5,true)">+0.5h</button>
+            <button class="mini-btn" style="flex:1;padding:8px;" onclick="quickAddOvertime(1,true)">+1h</button>
+            <button class="mini-btn" style="flex:1;padding:8px;" onclick="quickAddOvertime(2,true)">+2h</button>
+            <button class="mini-btn danger" onclick="clearTodayOvertime()">清零</button>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="mini-btn ${ot.mode === 'leave' ? 'accent' : ''}" style="flex:1;" onclick="setOtMode('leave')">换调休（${ot.monthHours}h）</button>
+            <button class="mini-btn ${ot.mode === 'pay' ? 'accent' : ''}" style="flex:1;" onclick="setOtMode('pay')">算加班费（¥${Math.round(ot.monthHours * ot.hourlyRate)}）</button>
+          </div>
+        </div>
+      `, true);
+    }
+    function setTodayShift(s) {
+      state.data.shiftBlock = s.end > 0 ? s : null;
+      closeOverlay();
+      renderPhone();
+      showToast(`今日已改为「${s.name}」`);
+    }
+    function quickAddOvertime(h, keepOpen = false) {
+      state.data.overtime.todayHours = +(state.data.overtime.todayHours + h).toFixed(1);
+      state.data.overtime.monthHours = +(state.data.overtime.monthHours + h).toFixed(1);
+      if (state.shiftStyle === 'off') setShiftStyle('overtime');
+      renderPhone();
+      if (keepOpen) openWorkPopover();
+      showToast(`已记加班 +${h}h（外圈琥珀弧已点亮）`);
+    }
+    function clearTodayOvertime() {
+      state.data.overtime.monthHours = Math.max(0, +(state.data.overtime.monthHours - state.data.overtime.todayHours).toFixed(1));
+      state.data.overtime.todayHours = 0;
+      renderPhone();
+      openWorkPopover();
+    }
+    function setOtMode(mode) {
+      state.data.overtime.mode = mode;
+      renderPhone();
+      openWorkPopover();
+    }
+
+    let draftColor = '#FF6F47';
+    function openQuickEventSheet(startMin, endMin) {
+      const s = startMin != null ? startMin : snap(state.nowMinute + 30, 30);
+      const e = endMin != null ? endMin : Math.min(1440, s + 60);
+      openOverlay(`
+        <div class="inphone-compact-sheet">
+          <div class="sheet-grabber"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong style="font-size:14px;">新建日程 · 紧凑半浮卡</strong>
+            <span style="font-size:10px;opacity:0.6;">仅露 4 个核心项</span>
+          </div>
+          <input id="qTitle" class="p-input" placeholder="准备做什么？（如：和设计师对表盘）" autofocus />
+          <div style="display:flex;gap:8px;margin-top:8px;">
+            <input id="qStart" class="p-input" type="time" value="${fmtTime(s)}" style="flex:1;"/>
+            <span style="align-self:center;opacity:0.5;">→</span>
+            <input id="qEnd" class="p-input" type="time" value="${fmtTime(Math.min(1439, e))}" style="flex:1;"/>
+          </div>
+          <div class="color-row">
+            ${['#2FA4FF','#32D583','#FF6F47','#8B5CF6','#FFB020'].map(c => `
+              <button class="c-swatch ${draftColor === c ? 'active' : ''}" style="background:${c};" onclick="draftColor='${c}';this.parentElement.querySelectorAll('.c-swatch').forEach(x=>x.classList.remove('active'));this.classList.add('active');"></button>
+            `).join('')}
+            <span style="margin-left:auto;font-size:11px;align-self:center;opacity:0.65;">🔔 提前15分</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;">
+            <button class="mini-btn" onclick="showToast('点此才展开：重复规则 / 跨天 / 地点 / 备注')">展开更多 ▾</button>
+            <div style="display:flex;gap:6px;">
+              <button class="mini-btn" onclick="closeOverlay()">取消</button>
+              <button class="mini-btn accent" onclick="saveQuickEvent()">保存落环</button>
+            </div>
+          </div>
+        </div>
+      `, false);
+      setTimeout(() => { const el = document.getElementById('qTitle'); if (el) el.focus(); }, 60);
+    }
+    function parseTimeStr(t) {
+      const [h, m] = (t || '09:00').split(':').map(Number);
+      return (h || 0) * 60 + (m || 0);
+    }
+    function saveQuickEvent() {
+      const title = (document.getElementById('qTitle').value || '').trim() || '新日程';
+      const s = parseTimeStr(document.getElementById('qStart').value);
+      let e = parseTimeStr(document.getElementById('qEnd').value);
+      if (e <= s) e = Math.min(1440, s + 45);
+      const id = 'e-' + Date.now();
+      state.data.events.push({ id, title, start: s, end: e, kind: 'event', color: draftColor, customColor: true, done: false });
+      state.scrubMinute = null;
+      state.selectedId = id;
+      closeOverlay();
+      renderPhone();
+      showToast(`已落环：${title}（${fmtTime(s)}–${fmtTime(e)}）`);
+    }
+
+    // ===== Control Actions =====
+    function setScheme(k) {
+      state.scheme = k;
+      state.focusedLane = null;
+      document.querySelectorAll('#schemeGrid .choice-card').forEach(el => el.classList.toggle('active', el.dataset.scheme === k));
+      renderPhone();
+    }
+    function setPersona(k) {
+      state.persona = k;
+      state.data = makePersonaData(k);
+      state.selectedId = null;
+      state.scrubMinute = null;
+      state.focusedLane = null;
+      // Pick most sensible default shift weight for each persona
+      setShiftStyle(k === 'shift' ? 'rim' : (k === 'student' ? 'sector' : 'overtime'), false);
+      document.querySelectorAll('#personaGroup .ctrl-pill').forEach(el => el.classList.toggle('active', el.dataset.persona === k));
+      renderPhone();
+    }
+    function setShiftStyle(s, rerender = true) {
+      state.shiftStyle = s;
+      document.querySelectorAll('#shiftStyleGroup .ctrl-pill').forEach(el => el.classList.toggle('active', el.dataset.shiftstyle === s));
+      if (rerender) renderPhone();
+    }
+    function setCenterMode(m) {
+      state.centerMode = m;
+      document.querySelectorAll('#centerModeGroup .ctrl-pill').forEach(el => el.classList.toggle('active', el.dataset.cm === m));
+      renderPhone();
+    }
+    function setCornerStyle(s) {
+      state.cornerStyle = s;
+      document.querySelectorAll('#cornerStyleGroup .ctrl-pill').forEach(el => el.classList.toggle('active', el.dataset.cs === s));
+      renderPhone();
+    }
+    function setSkin(id) {
+      state.skinId = id;
+      document.querySelectorAll('#skinGrid .skin-card').forEach(el => el.classList.toggle('active', el.dataset.skin === id));
+      renderPhone();
+    }
+    function selectEvent(id) {
+      state.scrubMinute = null;
+      state.selectedId = (state.selectedId === id) ? null : id;
+      renderPhone();
+    }
+    function clearSelection() { state.selectedId = null; renderPhone(); }
+    function resetPointer() { state.scrubMinute = null; renderPhone(); showToast(`紫针已归位 · ${fmtTime(state.nowMinute)}`); }
+    function toggleFocusLane(idx) { state.focusedLane = state.focusedLane === idx ? null : idx; renderPhone(); }
+    function toggleDone(id) {
+      const e = state.data.events.find(x => x.id === id);
+      if (e) { e.done = !e.done; renderPhone(); }
+    }
+    function deleteEvent(id) {
+      state.data.events = state.data.events.filter(x => x.id !== id);
+      if (state.selectedId === id) state.selectedId = null;
+      renderPhone();
+      showToast('已删除日程');
+    }
+    function nudgeSelected(delta) {
+      const e = state.data.events.find(x => x.id === state.selectedId);
+      if (!e) return;
+      const dur = e.end - e.start;
+      e.start = Math.max(0, Math.min(1440 - dur, e.start + delta));
+      e.end = e.start + dur;
+      renderPhone();
+    }
+    function injectOverlap() {
+      const base = 900 + Math.floor(Math.random() * 3) * 15;
+      const colors = ['#2FA4FF', '#32D583', '#FF6F47', '#8B5CF6'];
+      const id = 'ov-' + Date.now();
+      state.data.events.push({ id, title: `临时并发会 #${state.data.events.length + 1}`, start: base, end: base + 90, kind: 'event', color: colors[state.data.events.length % colors.length], done: false });
+      renderPhone();
+      showToast('已注入重叠日程，观察自动防遮挡分道');
+    }
+    function injectCrossDay() {
+      if (!state.data.events.some(e => e.crossToNext)) {
+        state.data.events.push({ id: 'cd-n-' + Date.now(), title: '跨夜值守/航班', start: 1335, end: 1440, kind: 'event', color: '#8B5CF6', done: false, crossToNext: true, spanTag: '→次日01:30' });
+      } else {
+        state.data.events.push({ id: 'cd-p-' + Date.now(), title: '昨日延续任务', start: 0, end: 150, kind: 'event', color: '#2FA4FF', done: true, crossFromPrev: true, spanTag: '续昨日' });
+      }
+      if (!state.data.allDay.some(a => a.badge.includes('跨'))) {
+        state.data.allDay.push({ title: '上海出差 · 第1/3天', color: '#2FA4FF', badge: '跨3天' });
+      }
+      renderPhone();
+      showToast('已注入跨天日程（平口接续 + 顶部横跨条）');
+    }
+    function resetCurrentPersona() {
+      setPersona(state.persona);
+      showToast('已重置示例数据');
+    }
+    function toggleDemoSpin() {
+      state.demoSpin = !state.demoSpin;
+      const btn = document.getElementById('btnDemoSpin');
+      btn.textContent = state.demoSpin ? '⏸ 停止演示旋转' : '▶ 演示紫针旋转';
+      btn.classList.toggle('active', state.demoSpin);
+    }
+    function scrollAndRun(fn) {
+      document.getElementById('prototype').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setTimeout(fn, 240);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('phoneToast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2100);
+    }
+
+    // ===== Init Skin Grid =====
+    document.getElementById('skinGrid').innerHTML = SKINS.map(s => `
+      <button class="skin-card ${s.id === state.skinId ? 'active' : ''}" data-skin="${s.id}" onclick="setSkin('${s.id}')">
+        <span class="skin-swatch" style="background:${s.swatch};"></span>
+        <span>
+          <span class="skin-name">${s.name}</span>
+          <span class="${s.tier === 'pro' ? 'pro-tag' : 'free-tag'}">${s.tier === 'pro' ? 'PRO 皮肤' : '免费默认'}</span>
+        </span>
+      </button>
+    `).join('');
+
+    // ===== Init Decision Pad =====
+    const QUESTIONS = [
+      { key: 'arch', q: '1. 首页 24h 表盘主力架构选哪套？', opts: [
+        '方案 A · 智能三泳道（自动防重叠）',
+        '方案 B · 双核日程 + 习惯星轨',
+        '方案 C · 单主宽环分栏（皮肤旗舰）',
+        'A 为默认免费，C 作为 Pro 布局皮肤'
+      ]},
+      { key: 'shift', q: '2. 排班 & 5×8 上班族加班怎么处理？', opts: [
+        '普通人隐藏主班次、仅显加班（换调休/加班费）；倒班可选极细外环',
+        '排班/睡眠改底层浅色扇区底光',
+        '完全交给用户自定义权重（隐藏/仅加班/细外环/扇区）'
+      ]},
+      { key: 'reminder', q: '3. 「N天后提醒」临近提醒系统放哪里？', opts: [
+        '表盘左上角临近提醒雷达 + 日历角标联动',
+        '放表盘圆心与下一件日程轮播',
+        '单独列表卡片（不放表盘角标）'
+      ]},
+      { key: 'pointer', q: '4. 紫色指针与空白处手势怎么定？', opts: [
+        '点空白处紫针自动归位 + 空白轨道拖画直接新建',
+        '点空白处自动归位 + 仅长按新建（防误触）',
+        '保留点空白移动指针，双击归位'
+      ]},
+      { key: 'modal', q: '5. 弹窗分级改造范围？', opts: [
+        '高频改原地气泡 + 新建改紧凑半浮卡，重型页保留 Push',
+        '先只改首页表盘相关气泡与新建卡',
+        '全部保持原生中/大抽屉即可'
+      ]},
+      { key: 'skin', q: '6. 表盘皮肤与商业化优先级？', opts: [
+        '先打磨免费黑白两套 + 首批 Pro 皮肤（昼夜极光 / 精密腕表）',
+        '先把默认表盘体验做到极致，皮肤下个版本再上',
+        '优先做女生向高颜值皮肤（奶油果冻 / 手账纸感）'
+      ]}
+    ];
+
+    function renderDecisions() {
+      document.getElementById('decisionGrid').innerHTML = QUESTIONS.map(item => `
+        <div class="dec-card">
+          <p class="dec-q">${item.q}</p>
+          <div class="pill-group">
+            ${item.opts.map(opt => `
+              <button class="ctrl-pill violet ${state.decisions[item.key] === opt ? 'active' : ''}" onclick='pickDecision("${item.key}", ${JSON.stringify(opt)})'>${opt}</button>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+    function pickDecision(k, val) {
+      state.decisions[k] = val;
+      renderDecisions();
+    }
+    function copyDecision() {
+      const note = document.getElementById('extraNote').value.trim();
+      const lines = [
+        '【日律 · Cadeno 24h 表盘拍板方案】',
+        `- 表盘架构：${state.decisions.arch}`,
+        `- 排班与加班：${state.decisions.shift}`,
+        `- 临近提醒：${state.decisions.reminder}`,
+        `- 指针与手势：${state.decisions.pointer}`,
+        `- 弹窗分级：${state.decisions.modal}`,
+        `- 皮肤优先级：${state.decisions.skin}`,
+        `- 当前预览皮肤偏好：${getSkin().name}（四角：${state.cornerStyle} / 圆心：${state.centerMode}）`
+      ];
+      if (note) lines.push(`- 补充说明：${note}`);
+      const text = lines.join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          document.getElementById('copyHint').textContent = '✓ 已复制到剪贴板，直接粘贴发回给我即可！';
+        }).catch(() => fallbackCopy(text));
+      } else fallbackCopy(text);
+    }
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      document.getElementById('copyHint').textContent = '✓ 已复制！直接粘贴发回给我即可。';
+    }
+
+    // Live 1-second real-time micro-rotation timer (smooth 60fps demo spin is handled by rafLoop)
+    setInterval(() => {
+      if (state.drag || state.demoSpin) return;
+      state.nowMinute = (state.nowMinute + 1 / 60) % 1440;
+      if (state.scrubMinute == null && state.selectedId == null) {
+        buildDialSVG(document.getElementById('dialSvg'), state.scheme, { interactive: true, uid: 'main' });
+      }
+    }, 1000);
+
+    // Smooth demo spin RAF loop
+    let lastTs = 0;
+    function rafLoop(ts) {
+      if (state.demoSpin && !state.drag) {
+        const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
+        state.nowMinute = (state.nowMinute + dt * 95) % 1440;
+        renderPhone();
+      }
+      lastTs = ts;
+      requestAnimationFrame(rafLoop);
+    }
+    requestAnimationFrame(rafLoop);
+
+    renderDecisions();
+    renderPhone();
+  </script>
+</body>
+</html>
