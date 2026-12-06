@@ -319,31 +319,34 @@ final class CadenoV3Tests: XCTestCase {
     // MARK: - v2 新增：三套表盘防重叠着色、方案 C 细线压缩 / +N 溢出、针尖外浮窗与轻加班
 
     func testDialLaneColoringAndSchemeCOverlapCompressionAndOverflow() {
-        let baseTarget = DialArcTarget.course(courseId: UUID())
-        let fiveConcurrent = (0..<5).map { i in
-            DialArc(
+        let baseTarget: DialArcTarget = .course(courseId: UUID())
+        var fiveConcurrent: [DialArc] = []
+        for i in 0..<5 {
+            let startMin = Double(600 + i * 10)
+            let endMin = Double(700 + i * 5)
+            fiveConcurrent.append(DialArc(
                 id: "ov-\(i)",
                 title: "并发会 \(i)",
                 kind: .event,
-                startMinute: Double(600 + i * 10),
-                endMinute: Double(700 + i * 5),
+                startMinute: startMin,
+                endMinute: endMin,
                 colorHex: "#2FA4FF",
                 symbol: "calendar",
                 timeText: "10:00–11:40",
                 target: baseTarget
-            )
+            ))
         }
 
         // 方案 A：3 条泳道，5 条并发 → 放置 3 条 + 溢出 2 条
         let laneA = RhythmDialMath.assignLanes(fiveConcurrent, maxLanes: 3)
         XCTAssertEqual(laneA.placed.count, 3)
-        XCTAssertEqual(Set(laneA.placed.map(\.lane)), [0, 1, 2])
-        XCTAssertEqual(laneA.overflows.reduce(0) { $0 + $1.count }, 2)
+        XCTAssertEqual(Set(laneA.placed.map { $0.lane }), Set([0, 1, 2]))
+        XCTAssertEqual(laneA.overflows.map { $0.count }.reduce(0, +), 2)
 
         // 方案 B：2 条日程泳道，5 条并发 → 放置 2 条 + 溢出 3 条
         let laneB = RhythmDialMath.assignLanes(fiveConcurrent, maxLanes: 2)
         XCTAssertEqual(laneB.placed.count, 2)
-        XCTAssertEqual(laneB.overflows.reduce(0) { $0 + $1.count }, 3)
+        XCTAssertEqual(laneB.overflows.map { $0.count }.reduce(0, +), 3)
 
         // 方案 C · 细线弹性压缩（最多 6 道）：5 条并发全部展开，0 溢出
         let thin5 = RhythmDialMath.assignSubLanes(fiveConcurrent, maxCols: SchemeCOverlapMode.thinCompress.maxColumns)
@@ -352,18 +355,28 @@ final class CadenoV3Tests: XCTestCase {
         XCTAssertTrue(thin5.overflows.isEmpty)
 
         // 方案 C · 细线压缩面对 7 条并发：最多展开 6 道 + 1 条收入 +N 溢出簇
-        let sevenConcurrent = fiveConcurrent + (5..<7).map { i in
-            DialArc(id: "ov-\(i)", title: "加塞 \(i)", kind: .event, startMinute: 620, endMinute: 710,
-                    colorHex: "#FF6F47", symbol: "calendar", timeText: "", target: baseTarget)
+        var sevenConcurrent: [DialArc] = fiveConcurrent
+        for i in 5..<7 {
+            sevenConcurrent.append(DialArc(
+                id: "ov-\(i)",
+                title: "加塞 \(i)",
+                kind: .event,
+                startMinute: 620,
+                endMinute: 710,
+                colorHex: "#FF6F47",
+                symbol: "calendar",
+                timeText: "",
+                target: baseTarget
+            ))
         }
         let thin7 = RhythmDialMath.assignSubLanes(sevenConcurrent, maxCols: SchemeCOverlapMode.thinCompress.maxColumns)
         XCTAssertEqual(thin7.placed.count, 6)
-        XCTAssertEqual(thin7.overflows.reduce(0) { $0 + $1.count }, 1)
+        XCTAssertEqual(thin7.overflows.map { $0.count }.reduce(0, +), 1)
 
         // 方案 C · 上限 3 道策略：5 条并发保持 3 道 + 溢出 2 条
         let cap3 = RhythmDialMath.assignSubLanes(fiveConcurrent, maxCols: SchemeCOverlapMode.capThree.maxColumns)
         XCTAssertEqual(cap3.placed.count, 3)
-        XCTAssertEqual(cap3.overflows.reduce(0) { $0 + $1.count }, 2)
+        XCTAssertEqual(cap3.overflows.map { $0.count }.reduce(0, +), 2)
     }
 
     func testNeedleTipPillCenterAvoidsClippingAndTipOverlap() {
