@@ -13,10 +13,15 @@ struct EventEditorTarget: Identifiable {
     var occurrenceDate: String?
     var isNew: Bool
 
-    /// 在某一天新建。`startMinute` 给了就是定时日程（时间轴上点空白处），否则按下一个整点。
-    static func new(on date: String, startMinute: Int? = nil, reminders: ReminderSettings, color: String? = nil) -> Self {
+    /// 在某一天新建。`startMinute` / `endMinute` 给了就是定时日程（表盘拖画或针尖新建），否则按下一个整点。
+    static func new(on date: String,
+                    startMinute: Int? = nil,
+                    endMinute: Int? = nil,
+                    reminders: ReminderSettings,
+                    color: String? = nil) -> Self {
         let start = startMinute ?? min(22 * 60, (Calendar.current.component(.hour, from: Date()) + 1) * 60)
-        let end = min(start + 60, 23 * 60 + 59)
+        let defaultEnd = min(start + 60, 23 * 60 + 59)
+        let end = endMinute.map { max(start + 15, min(23 * 60 + 59, $0)) } ?? defaultEnd
         var event = CalendarEvent(startDate: date,
                                   startTime: EventClock.text(start),
                                   endTime: EventClock.text(end),
@@ -107,6 +112,7 @@ struct EventEditorSheet: View {
                 Button("取消", role: .cancel) {}
             }
         }
+        .presentationDetents([.fraction(0.76), .large])
         .presentationDragIndicator(.visible)
     }
 

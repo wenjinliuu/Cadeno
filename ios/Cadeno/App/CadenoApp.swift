@@ -14,7 +14,10 @@ struct CadenoApp: App {
                 .environment(store)
                 .environment(preferences)
                 .environment(backups)
-                .preferredColorScheme(preferences.colorScheme)
+                .environment(\.orbVisualStyle, preferences.orbVisualStyle)
+                .environment(\.cardMaterialStyle, preferences.cardMaterialStyle)
+                .environment(\.dialSkinID, preferences.dialSkinID)
+                .preferredColorScheme(preferences.effectiveColorScheme)
                 .tint(Palette.blue)
                 .task {
                     UNUserNotificationCenter.current().delegate = ForegroundNotificationDelegate.shared
@@ -62,17 +65,94 @@ final class AppPreferences {
         didSet { defaults.set(lastBackupAt?.timeIntervalSince1970 ?? 0, forKey: Keys.lastBackup) }
     }
 
-    private let defaults = UserDefaults.standard
+    // MARK: - 24h 表盘与全站视觉偏好（全部可选）
+
+    var dialArchitecture: DialArchitecture {
+        didSet { defaults.set(dialArchitecture.rawValue, forKey: Keys.dialArchitecture) }
+    }
+
+    var schemeCOverlapMode: SchemeCOverlapMode {
+        didSet { defaults.set(schemeCOverlapMode.rawValue, forKey: Keys.schemeCOverlapMode) }
+    }
+
+    var needleTipPillMode: NeedleTipPillMode {
+        didSet { defaults.set(needleTipPillMode.rawValue, forKey: Keys.needleTipPillMode) }
+    }
+
+    var dialShiftStyle: DialShiftStyle {
+        didSet { defaults.set(dialShiftStyle.rawValue, forKey: Keys.dialShiftStyle) }
+    }
+
+    var dialCenterMode: DialCenterMode {
+        didSet { defaults.set(dialCenterMode.rawValue, forKey: Keys.dialCenterMode) }
+    }
+
+    var dialCornerStyle: DialCornerStyle {
+        didSet { defaults.set(dialCornerStyle.rawValue, forKey: Keys.dialCornerStyle) }
+    }
+
+    var cardMaterialStyle: CardMaterialStyle {
+        didSet { defaults.set(cardMaterialStyle.rawValue, forKey: Keys.cardMaterialStyle) }
+    }
+
+    var orbVisualStyle: OrbVisualStyle {
+        didSet { defaults.set(orbVisualStyle.rawValue, forKey: Keys.orbVisualStyle) }
+    }
+
+    var dialSkinID: DialSkinID {
+        didSet { defaults.set(dialSkinID.rawValue, forKey: Keys.dialSkinID) }
+    }
+
+    /// 5×8 轻记加班折算加班费时的参考时薪（元/小时）。
+    var overtimeHourlyRate: Double {
+        didSet { defaults.set(overtimeHourlyRate, forKey: Keys.overtimeHourlyRate) }
+    }
+
+    /// 日历页视图模式（月历铺满 / 七列周视图）。
+    var calendarViewMode: CalendarViewMode {
+        didSet { defaults.set(calendarViewMode.rawValue, forKey: Keys.calendarViewMode) }
+    }
+
+    private let defaults: UserDefaults
 
     private enum Keys {
         static let appearance = "cadeno.appearance"
         static let lastBackup = "cadeno.lastBackupAt"
+        static let dialArchitecture = "cadeno.dial.architecture"
+        static let schemeCOverlapMode = "cadeno.dial.cOverlap"
+        static let needleTipPillMode = "cadeno.dial.needleTip"
+        static let dialShiftStyle = "cadeno.dial.shiftStyle"
+        static let dialCenterMode = "cadeno.dial.centerMode"
+        static let dialCornerStyle = "cadeno.dial.cornerStyle"
+        static let cardMaterialStyle = "cadeno.ui.cardMaterial"
+        static let orbVisualStyle = "cadeno.ui.orbStyle"
+        static let dialSkinID = "cadeno.dial.skin"
+        static let overtimeHourlyRate = "cadeno.work.hourlyRate"
+        static let calendarViewMode = "cadeno.calendar.viewMode"
     }
 
-    init() {
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         appearance = Appearance(rawValue: defaults.string(forKey: Keys.appearance) ?? "") ?? .system
         let stamp = defaults.double(forKey: Keys.lastBackup)
         lastBackupAt = stamp > 0 ? Date(timeIntervalSince1970: stamp) : nil
+        dialArchitecture = DialArchitecture(rawValue: defaults.string(forKey: Keys.dialArchitecture) ?? "") ?? .smartThreeLane
+        schemeCOverlapMode = SchemeCOverlapMode(rawValue: defaults.string(forKey: Keys.schemeCOverlapMode) ?? "") ?? .thinCompress
+        needleTipPillMode = NeedleTipPillMode(rawValue: defaults.string(forKey: Keys.needleTipPillMode) ?? "") ?? .onStop
+        dialShiftStyle = DialShiftStyle(rawValue: defaults.string(forKey: Keys.dialShiftStyle) ?? "") ?? .overtimeOnly
+        dialCenterMode = DialCenterMode(rawValue: defaults.string(forKey: Keys.dialCenterMode) ?? "") ?? .smartNext
+        dialCornerStyle = DialCornerStyle(rawValue: defaults.string(forKey: Keys.dialCornerStyle) ?? "") ?? .liquidGlass
+        cardMaterialStyle = CardMaterialStyle(rawValue: defaults.string(forKey: Keys.cardMaterialStyle) ?? "") ?? .liquidGlass
+        orbVisualStyle = OrbVisualStyle(rawValue: defaults.string(forKey: Keys.orbVisualStyle) ?? "") ?? .glass
+        dialSkinID = DialSkinID(rawValue: defaults.string(forKey: Keys.dialSkinID) ?? "") ?? .nativeLight
+        let savedRate = defaults.double(forKey: Keys.overtimeHourlyRate)
+        overtimeHourlyRate = savedRate > 0 ? savedRate : 85
+        calendarViewMode = CalendarViewMode(rawValue: defaults.string(forKey: Keys.calendarViewMode) ?? "") ?? .month
+    }
+
+    var effectiveColorScheme: ColorScheme? {
+        if let forced = dialSkinID.forcedColorScheme { return forced }
+        return colorScheme
     }
 
     var colorScheme: ColorScheme? {

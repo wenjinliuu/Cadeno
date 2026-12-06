@@ -315,4 +315,141 @@ final class CadenoV3Tests: XCTestCase {
             XCTAssertLessThanOrEqual(ball.y, 292 - ball.radius + 0.5)
         }
     }
+
+    // MARK: - v2 新增：三套表盘防重叠着色、方案 C 细线压缩 / +N 溢出、针尖外浮窗与轻加班
+
+    func testDialLaneColoringAndSchemeCOverlapCompressionAndOverflow() {
+        let baseTarget = DialArcTarget.course(courseId: UUID())
+        let fiveConcurrent = (0..<5).map { i in
+            DialArc(
+                id: "ov-\(i)",
+                title: "并发会 \(i)",
+                kind: .event,
+                startMinute: Double(600 + i * 10),
+                endMinute: Double(700 + i * 5),
+                colorHex: "#2FA4FF",
+                symbol: "calendar",
+                timeText: "10:00–11:40",
+                target: baseTarget
+            )
+        }
+
+        // 方案 A：3 条泳道，5 条并发 → 放置 3 条 + 溢出 2 条
+        let laneA = RhythmDialMath.assignLanes(fiveConcurrent, maxLanes: 3)
+        XCTAssertEqual(laneA.placed.count, 3)
+        XCTAssertEqual(Set(laneA.placed.map(\.lane)), [0, 1, 2])
+        XCTAssertEqual(laneA.overflows.reduce(0) { $0 + $1.count }, 2)
+
+        // 方案 B：2 条日程泳道，5 条并发 → 放置 2 条 + 溢出 3 条
+        let laneB = RhythmDialMath.assignLanes(fiveConcurrent, maxLanes: 2)
+        XCTAssertEqual(laneB.placed.count, 2)
+        XCTAssertEqual(laneB.overflows.reduce(0) { $0 + $1.count }, 3)
+
+        // 方案 C · 细线弹性压缩（最多 6 道）：5 条并发全部展开，0 溢出
+        let thin5 = RhythmDialMath.assignSubLanes(fiveConcurrent, maxCols: SchemeCOverlapMode.thinCompress.maxColumns)
+        XCTAssertEqual(thin5.placed.count, 5)
+        XCTAssertTrue(thin5.placed.allSatisfy { $0.totalCols == 5 })
+        XCTAssertTrue(thin5.overflows.isEmpty)
+
+        // 方案 C · 细线压缩面对 7 条并发：最多展开 6 道 + 1 条收入 +N 溢出簇
+        let sevenConcurrent = fiveConcurrent + (5..<7).map { i in
+            DialArc(id: "ov-\(i)", title: "加塞 \(i)", kind: .event, startMinute: 620, endMinute: 710,
+                    colorHex: "#FF6F47", symbol: "calendar", timeText: "", target: baseTarget)
+        }
+        let thin7 = RhythmDialMath.assignSubLanes(sevenConcurrent, maxCols: SchemeCOverlapMode.thinCompress.maxColumns)
+        XCTAssertEqual(thin7.placed.count, 6)
+        XCTAssertEqual(thin7.overflows.reduce(0) { $0 + $1.count }, 1)
+
+        // 方案 C · 上限 3 道策略：5 条并发保持 3 道 + 溢出 2 条
+        let cap3 = RhythmDialMath.assignSubLanes(fiveConcurrent, maxCols: SchemeCOverlapMode.capThree.maxColumns)
+        XCTAssertEqual(cap3.placed.count, 3)
+        XCTAssertEqual(cap3.overflows.reduce(0) { $0 + $1.count }, 2)
+    }
+
+    func testNeedleTipPillCenterAvoidsClippingAndTipOverlap() {
+        let stage = CGSize(width: 316, height: 316)
+        let pill = CGSize(width: 108, height: 32)
+        let center = CGPoint(x: stage.width / 2, y: stage.height / 2)
+        for minute in [0.0, 210.0, 360.0, 645.0, 720.0, 990.0, 1080.0, 1320.0] {
+            let pos = RhythmDialMath.needleTipPillCenter(
+                minute: minute,
+                stageSize: stage,
+                pillSize: pill,
+                tipRadius: 124,
+                anchorRadius: 147,
+                verticalSafeInset: 14
+            )
+            XCTAssertGreaterThanOrEqual(pos.x - pill.width / 2, 3.9, "minute \(minute) 左侧裁边")
+            XCTAssertLessThanOrEqual(pos.x + pill.width / 2, stage.width - 3.9, "minute \(minute) 右侧裁边")
+            XCTAssertGreaterThanOrEqual(pos.y - pill.height / 2, 13.9, "minute \(minute) 顶部裁边")
+            XCTAssertLessThanOrEqual(pos.y + pill.height / 2, stage.height - 13.9, "minute \(minute) 底部裁边")
+            let tip = RhythmDialMath.point(minute: minute, radius: 124, center: center)
+            let overlaps = abs(tip.x - pos.x) < pill.width / 2 && abs(tip.y - pos.y) < pill.height / 2
+            XCTAssertFalse(overlaps, "minute \(minute) 外浮窗不应遮挡针尖")
+        }
+    }
+
+    func testCrossDayEventSpanFlagsOn24hDial() {
+        let today = "2026-12-06"
+        var doc = ScheduleDocument.makeDefault()
+        doc.events = [
+            CalendarEvent(id: "prev", title: "跨日延续", startDate: "2026-12-05", endDate: "2026-12-06",
+                          isAllDay: false, startTime: "22:00", endTime: "03:00"),
+            CalendarEvent(id: "next", title: "红眼航班", startDate: "2026-12-06", endDate: "2026-12-07",
+                          isAllDay: false, startTime: "22:30", endTime: "01:30"),
+        ]
+        let summary = RhythmDialMath.build(for: today, document: doc)
+        let prevArc = summary.foregroundArcs.first { $0.title == "跨日延续" }
+        let nextArc = summary.foregroundArcs.first { $0.title == "红眼航班" }
+        XCTAssertEqual(prevArc?.crossesFromPrevious, true)
+        XCTAssertEqual(prevArc?.startMinute, 0)
+        XCTAssertEqual(prevArc?.endMinute, 180)
+        XCTAssertEqual(nextArc?.crossesToNext, true)
+        XCTAssertEqual(nextArc?.startMinute, 1350)
+        XCTAssertEqual(nextArc?.endMinute, 1440)
+    }
+
+    @MainActor
+    func testQuickOvertimeReminderAndPreferencesPersistence() throws {
+        let doc = ScheduleDocument.makeDefault()
+        let store = ScheduleStore(document: doc)
+        let today = store.todayKey
+        let monthKey = String(today.prefix(7))
+
+        store.addQuickOvertime(1.5, on: today)
+        store.addQuickOvertime(0.5, on: today)
+        XCTAssertEqual(store.quickOvertimeHours(on: today), 2.0, accuracy: 0.001)
+        XCTAssertEqual(store.monthQuickOvertimeHours(monthKey: monthKey), 2.0, accuracy: 0.001)
+        store.setOvertimeCompensation(.salary)
+        XCTAssertEqual(store.document.work.compensation, .salary)
+        store.clearQuickOvertime(on: today)
+        XCTAssertEqual(store.quickOvertimeHours(on: today), 0.0, accuracy: 0.001)
+
+        store.addQuickReminder(title: "复查体检", inDays: 2)
+        XCTAssertTrue(store.document.countdowns.contains { $0.title == "复查体检" && $0.remind })
+
+        let suiteName = "cadeno.prefs.test.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let p1 = AppPreferences(defaults: defaults)
+        p1.dialArchitecture = .singleWideRing
+        p1.schemeCOverlapMode = .capThree
+        p1.needleTipPillMode = .onRelease
+        p1.cardMaterialStyle = .softFrost
+        p1.orbVisualStyle = .clay
+        p1.dialSkinID = .chronoTi
+        p1.calendarViewMode = .week
+        p1.overtimeHourlyRate = 120
+
+        let p2 = AppPreferences(defaults: defaults)
+        XCTAssertEqual(p2.dialArchitecture, .singleWideRing)
+        XCTAssertEqual(p2.schemeCOverlapMode, .capThree)
+        XCTAssertEqual(p2.needleTipPillMode, .onRelease)
+        XCTAssertEqual(p2.cardMaterialStyle, .softFrost)
+        XCTAssertEqual(p2.orbVisualStyle, .clay)
+        XCTAssertEqual(p2.dialSkinID, .chronoTi)
+        XCTAssertEqual(p2.calendarViewMode, .week)
+        XCTAssertEqual(p2.overtimeHourlyRate, 120, accuracy: 0.01)
+    }
 }

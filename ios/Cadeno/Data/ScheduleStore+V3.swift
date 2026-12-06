@@ -277,4 +277,78 @@ extension ScheduleStore {
             doc.upsert(rec)
         }
     }
+
+    // MARK: - 5×8 轻记加班（复用 DayRecord.manualOvertime，零侵入文档协议）
+
+    /// 读取某一天手动登记的轻加班小时数。
+    func quickOvertimeHours(on dateKey: String) -> Double {
+        max(0, document.record(on: dateKey)?.manualOvertime ?? 0)
+    }
+
+    /// 统计某月（`"yyyy-MM"`）累计手动轻加班小时数。
+    func monthQuickOvertimeHours(monthKey: String) -> Double {
+        document.records
+            .filter { $0.monthKey == monthKey }
+            .reduce(0.0) { $0 + max(0, $1.manualOvertime ?? 0) }
+    }
+
+    /// 为指定日期累加轻加班时长（如 `+0.5 / +1.0 / +2.0h`）；若当天暂无排班记录则按默认工作日轻建一条。
+    func addQuickOvertime(_ deltaHours: Double, on dateKey: String) {
+        guard deltaHours > 0 else { return }
+        update { doc in
+            if var existing = doc.record(on: dateKey) {
+                let next = min(16, max(0, ((existing.manualOvertime ?? 0) + deltaHours) * 10).rounded() / 10)
+                existing.manualOvertime = next
+                doc.upsert(existing)
+            } else {
+                let fallbackShift = doc.orderedShifts.first { !$0.isRest }
+                let rec = DayRecord(
+                    date: dateKey,
+                    shiftId: fallbackShift?.id ?? ShiftID.day,
+                    hours: fallbackShift?.defaultHours ?? doc.work.dailyStandard,
+                    completed: false,
+                    planned: false,
+                    manualOvertime: min(16, (deltaHours * 10).rounded() / 10),
+                    source: .manual
+                )
+                doc.upsert(rec)
+            }
+        }
+    }
+
+    /// 清零指定日期的轻加班记录。
+    func clearQuickOvertime(on dateKey: String) {
+        update { doc in
+            guard var existing = doc.record(on: dateKey) else { return }
+            existing.manualOvertime = nil
+            if !existing.planned && existing.note == nil && existing.tagIds.isEmpty {
+                doc.removeRecord(on: dateKey)
+            } else {
+                doc.upsert(existing)
+            }
+        }
+    }
+
+    /// 快速切换加班兑现方式（如换调休 `.timeOff` ⇄ 算加班费 `.salary`）。
+    func setOvertimeCompensation(_ mode: CompensationMode) {
+        update { $0.work.compensation = mode }
+    }
+
+    /// 首页左上角「临近提醒雷达」一键快记 N 天后提醒（复用 Countdown，联动日历与通知）。
+    func addQuickReminder(title: String, inDays days: Int, color: String = AccentHex.purple) {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let todayNum = DayNumber.of(todayKey) else { return }
+        let targetDate = DayNumber.key(todayNum + max(0, days))
+        let item = Countdown(
+            title: trimmed,
+            date: targetDate,
+            kind: .countdown,
+            repeatsYearly: false,
+            color: color,
+            pinned: true,
+            remind: true,
+            symbol: "bell.badge.fill"
+        )
+        saveCountdown(item)
+    }
 }

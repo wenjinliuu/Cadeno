@@ -116,7 +116,7 @@ struct QuickMoodSheet: View {
                 }
             }
         }
-        .presentationDetents([.large])
+        .presentationDetents([.fraction(0.76), .large])
         .presentationDragIndicator(.visible)
     }
 }
@@ -152,11 +152,7 @@ struct QuickLogTrackerSheet: View {
             Form {
                 Section {
                     HStack(spacing: 12) {
-                        Image(systemName: tracker.iconName)
-                            .font(.title3.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 40, height: 40)
-                            .background(Color(hexString: tracker.colorHex), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        TrackerOrbView(colorHex: tracker.colorHex, symbol: tracker.iconName, size: 42)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(tracker.name).font(.headline)
                             Text(tracker.mode.detail).font(.caption).foregroundStyle(.secondary)
@@ -230,7 +226,7 @@ struct QuickLogTrackerSheet: View {
                 }
             }
         }
-        .presentationDetents([.large])
+        .presentationDetents([.fraction(0.68), .large])
         .presentationDragIndicator(.visible)
     }
 
@@ -338,7 +334,7 @@ struct QuickTrackerPickerSheet: View {
                 QuickLogTrackerSheet(tracker: tracker)
             }
         }
-        .presentationDetents([.large])
+        .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
 }
@@ -402,7 +398,7 @@ struct LiveTimerSheet: View {
                 }
             }
         }
-        .presentationDetents([.large])
+        .presentationDetents([.fraction(0.72), .large])
         .presentationDragIndicator(.visible)
     }
 

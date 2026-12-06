@@ -32,6 +32,7 @@ struct PhysicsGlassJarView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.orbVisualStyle) private var orbVisualStyle
 
     private static let corner: CGFloat = 30
     private static let frameWidth: CGFloat = 7.5
@@ -181,6 +182,7 @@ struct PhysicsGlassJarView: View {
             load(dropNew: dropped)
         }
         .onChange(of: size) { _, _ in load(dropNew: false) }
+        .onChange(of: orbVisualStyle) { _, _ in load(dropNew: false) }
         .onScrollVisibilityChange(threshold: 0.1) { isVisible = $0 }
         .onChange(of: isActive && !reduceMotion, initial: true) { _, active in
             if active && !DemoData.isEnabled { scene.startMotion() }
@@ -303,7 +305,7 @@ struct PhysicsGlassJarView: View {
     private func load(dropNew: Bool) {
         guard size.width > 0, size.height > 0 else { return }
         let orbs = jar.orbs(limit: visibleCount)
-        scene.load(orbs, size: size, corner: Self.corner, dropNew: dropNew)
+        scene.load(orbs, size: size, corner: Self.corner, orbStyle: orbVisualStyle, dropNew: dropNew)
     }
 }
 
@@ -455,19 +457,29 @@ final class CadenoJarScene {
     @ObservationIgnored private var physics = CadenoJarPhysics()
     @ObservationIgnored private var styles: [JarOrbStyle] = []
     @ObservationIgnored private var sprites: [JarOrbStyle: Image] = [:]
+    @ObservationIgnored private var cachedOrbStyle: OrbVisualStyle?
     @ObservationIgnored private let motion = CMMotionManager()
     @ObservationIgnored private var restGravity = (x: 0.0, y: 1.0)
 
-    func load(_ styles: [JarOrbStyle], size: CGSize, corner: CGFloat, dropNew: Bool = false) {
+    func load(_ styles: [JarOrbStyle],
+              size: CGSize,
+              corner: CGFloat,
+              orbStyle: OrbVisualStyle = .glass,
+              dropNew: Bool = false) {
         guard size.width > 0, size.height > 0 else { return }
         self.styles = styles
+
+        if cachedOrbStyle != orbStyle {
+            sprites.removeAll()
+            cachedOrbStyle = orbStyle
+        }
 
         for style in Set(styles) where sprites[style] == nil {
             let content: AnyView = switch style {
             case let .mood(level):
-                AnyView(MoodSmileyOrb(mood: level, size: 48))
+                AnyView(MoodSmileyOrb(mood: level, size: 48, style: orbStyle))
             case let .tracker(_, colorHex, symbol, _):
-                AnyView(TrackerOrbView(colorHex: colorHex, symbol: symbol, size: 48))
+                AnyView(TrackerOrbView(colorHex: colorHex, symbol: symbol, size: 48, style: orbStyle))
             }
             let renderer = ImageRenderer(content: content)
             renderer.scale = 3

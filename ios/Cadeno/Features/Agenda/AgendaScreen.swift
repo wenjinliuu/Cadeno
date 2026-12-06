@@ -530,7 +530,7 @@ struct TimelineEntry: View {
 /// 刻度栏里有一颗红色「现在」胶囊写着几点几分，红线横过整周、今天那一列加粗。
 /// 全天日程放在时间轴最上面，跟着一起滚，不再多占一行表头。
 /// 左右滑动换周，竖着滚到哪个钟点，换周后还停在那里。
-private struct AgendaWeekView: View {
+struct AgendaWeekView: View {
     @Binding var day: Int
     let onEdit: (EventEditorTarget) -> Void
 

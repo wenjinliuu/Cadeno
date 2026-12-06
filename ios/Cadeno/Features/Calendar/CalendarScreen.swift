@@ -13,10 +13,13 @@ struct CalendarScreen: View {
     var onOpenSettings: () -> Void = {}
 
     @Environment(ScheduleStore.self) private var store
+    @Environment(AppPreferences.self) private var preferences
 
     @State private var selectedDate: String = ScheduleCalendar.todayKey
+    @State private var weekDay: Int = DayNumber.of(ScheduleCalendar.todayKey) ?? 0
     @State private var sheet: CalendarSheet?
     @State private var isGeneratorPresented = false
+    @State private var isLayersPopoverPresented = false
     @State private var batchMode = false
     @State private var batchDates: Set<String> = []
     @State private var isBatchEditorPresented = false
@@ -33,51 +36,56 @@ struct CalendarScreen: View {
 
     private var document: ScheduleDocument { store.document }
     private var shiftsEnabled: Bool { document.enabledModules.shifts }
+    private var todayNumber: Int { DayNumber.of(store.todayKey) ?? 0 }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 12) {
-                    layerToggleBar
-                        .padding(.horizontal, 14)
-
-                    if document.enabledModules.countdowns {
-                        pinnedCountdownBar
-                            .padding(.horizontal, 14)
+            Group {
+                if preferences.calendarViewMode == .week {
+                    // 完整七列时间轴周视图（与原有事项页周视图同源，无卡片全宽铺满）
+                    AgendaWeekView(day: $weekDay) { target in
+                        sheet = .event(target)
                     }
-
-                    VStack(spacing: 0) {
-                        MonthPager(focusedIndex: store.focusedIndex,
-                                   batchMode: batchMode,
-                                   selectedDates: batchDates,
-                                   selectedDay: selectedDate,
-                                   onSelect: handleTap)
-                            .padding(.horizontal, 6)
+                    .safeAreaBar(edge: .top, spacing: 0) {
+                        WeekStrip(day: $weekDay, today: todayNumber, leading: AgendaWeekView.gutter, trailing: 4)
+                            .padding(.bottom, 4)
                     }
-
-                    VStack(spacing: 14) {
-                        DayPanel(date: selectedDate,
-                                 onEditShift: { sheet = .day(selectedDate, .shift) },
-                                 onOpenEvents: { sheet = .day(selectedDate, .events) },
-                                 onEditEvent: { sheet = .event(.edit($0)) },
-                                 onNewEvent: { sheet = .event(.new(on: selectedDate, reminders: document.reminders)) },
-                                 onTimeline: { sheet = .timeline(selectedDate) },
-                                 onDropMood: { sheet = .mood(selectedDate) },
-                                 onLogTracker: { sheet = .logTracker($0, selectedDate) })
-                        if document.enabledModules.countdowns {
-                            CountdownSection { countdown in
-                                sheet = .countdown(countdown)
+                } else {
+                    // 保持原有全屏铺满、无卡片外框的月历网格 + 下方单日全景面板与统一提醒/倒数日
+                    ScrollView {
+                        VStack(spacing: 12) {
+                            VStack(spacing: 0) {
+                                MonthPager(focusedIndex: store.focusedIndex,
+                                           batchMode: batchMode,
+                                           selectedDates: batchDates,
+                                           selectedDay: selectedDate,
+                                           onSelect: handleTap)
+                                    .padding(.horizontal, 6)
                             }
+
+                            VStack(spacing: 14) {
+                                DayPanel(date: selectedDate,
+                                         onEditShift: { sheet = .day(selectedDate, .shift) },
+                                         onOpenEvents: { sheet = .day(selectedDate, .events) },
+                                         onEditEvent: { sheet = .event(.edit($0)) },
+                                         onNewEvent: { sheet = .event(.new(on: selectedDate, reminders: document.reminders)) },
+                                         onTimeline: { sheet = .timeline(selectedDate) },
+                                         onDropMood: { sheet = .mood(selectedDate) },
+                                         onLogTracker: { sheet = .logTracker($0, selectedDate) })
+                                if document.enabledModules.countdowns {
+                                    CountdownSection { countdown in
+                                        sheet = .countdown(countdown)
+                                    }
+                                }
+                            }
+                            .padding(.horizontal, 16)
                         }
+                        .padding(.top, 2)
+                        .padding(.bottom, 96)
                     }
-                    .padding(.horizontal, 16)
+                    .safeAreaBar(edge: .top, spacing: 0) { batchBarSlot }
                 }
-                .padding(.top, 2)
-                .padding(.bottom, 96)
             }
-            // 和「工时」「设置」同一种顶栏：系统导航栏 + 系统玻璃按钮 + 系统滚动边缘效果。
-            // 多选行动条挂在导航栏下（safeAreaBar），算顶栏的一部分。
-            .safeAreaBar(edge: .top, spacing: 0) { batchBarSlot }
             .background(Palette.canvas)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbarContent }
@@ -122,6 +130,17 @@ struct CalendarScreen: View {
                     batchDates = []
                 }
             }
+            .onChange(of: selectedDate) { _, key in
+                if let n = DayNumber.of(key), weekDay != n { weekDay = n }
+            }
+            .onChange(of: weekDay) { _, n in
+                let key = DayNumber.key(n)
+                if selectedDate != key { selectedDate = key }
+                let civil = DayNumber.civil(n)
+                if store.focusedYear != civil.year || store.focusedMonth != civil.month - 1 {
+                    store.focus(year: civil.year, month: civil.month - 1)
+                }
+            }
         }
     }
 
@@ -142,48 +161,148 @@ struct CalendarScreen: View {
             .accessibilityHidden(!batchMode)
     }
 
-    /// 右上角从左到右：循环排班、多选、回到今天。「今天」放在最右边，和事项页同一个位置。
+    /// 右上角从左到右：月/周视图切换、循环排班（保留一键直达）、图层与批量气泡、回到今天。
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) { monthTitle }
             .sharedBackgroundVisibility(.hidden)
+
+        ToolbarItem(placement: .topBarTrailing) {
+            Button {
+                withAnimation(.snappy(duration: 0.28)) {
+                    if preferences.calendarViewMode == .month {
+                        batchMode = false
+                        batchDates = []
+                        if let n = DayNumber.of(selectedDate) { weekDay = n }
+                        preferences.calendarViewMode = .week
+                    } else {
+                        preferences.calendarViewMode = .month
+                    }
+                }
+            } label: {
+                Text(preferences.calendarViewMode == .month ? "周" : "月")
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .foregroundStyle(.primary)
+            }
+            .accessibilityLabel(preferences.calendarViewMode == .month ? "切换到周视图" : "切换回月视图")
+        }
+
         if shiftsEnabled {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     sparkleTick += 1
                     isGeneratorPresented = true
                 } label: {
-                    // 和其他按钮一样的黑色图标；点一下星星按层弹一下，由操作触发，不做循环的装饰动画
                     Image(systemName: "sparkles")
                         .foregroundStyle(.primary)
                         .symbolEffect(.bounce.up.byLayer, options: .speed(1.4), value: sparkleTick)
                 }
                 .accessibilityLabel("循环排班")
             }
+        }
+
+        if preferences.calendarViewMode == .month {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
-                    withAnimation(batchAnimation) {
-                        batchMode.toggle()
-                        batchDates = []
+                    if batchMode {
+                        withAnimation(batchAnimation) {
+                            batchMode = false
+                            batchDates = []
+                        }
+                    } else {
+                        isLayersPopoverPresented.toggle()
                     }
                 } label: {
-                    // 图标原地变形（清单 ⇄ 叉），不是整颗按钮一闪换掉
-                    Image(systemName: batchMode ? "xmark" : "checklist")
+                    Image(systemName: batchMode ? "xmark" : "square.3.layers.3d")
                         .contentTransition(.symbolEffect(.replace.downUp.byLayer, options: .nonRepeating))
                         .foregroundStyle(batchMode ? Palette.blue : Color.primary)
                 }
-                .accessibilityLabel(batchMode ? "退出多选" : "批量修改")
-                .sensoryFeedback(.impact(weight: .light), trigger: batchMode)
+                .accessibilityLabel(batchMode ? "退出多选" : "日历图层与批量操作")
+                .popover(isPresented: $isLayersPopoverPresented, arrowEdge: .top) {
+                    calendarLayersPopover
+                        .presentationCompactAdaptation(.popover)
+                }
             }
         }
+
         ToolbarItem(placement: .topBarTrailing) {
             Button {
                 jump(to: store.todayKey)
+                weekDay = todayNumber
             } label: {
                 TodayBadge(day: Int(store.todayKey.suffix(2)) ?? 1)
             }
             .accessibilityLabel("回到今天")
         }
+    }
+
+    /// 原地玻璃气泡：收纳多图层开关与「批量修改多天」，还月历全宽清爽视野。
+    private var calendarLayersPopover: some View {
+        let modules = document.enabledModules
+        let layers = document.calendarLayers
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("显示图层")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.secondary)
+            if modules.shifts {
+                layerToggleRow("排班与加班", tint: Palette.blue, isOn: layers.showShifts) {
+                    store.updateCalendarLayers { $0.showShifts.toggle() }
+                }
+            }
+            if modules.trackers {
+                layerToggleRow("习惯追踪", tint: Palette.green, isOn: layers.showTrackers) {
+                    store.updateCalendarLayers { $0.showTrackers.toggle() }
+                }
+            }
+            if modules.moodJar {
+                layerToggleRow("心情琉璃", tint: Palette.orange, isOn: layers.showMood) {
+                    store.updateCalendarLayers { $0.showMood.toggle() }
+                }
+            }
+            if modules.courses {
+                layerToggleRow("单双周课表", tint: Palette.purple, isOn: layers.showCourses) {
+                    store.updateCalendarLayers { $0.showCourses.toggle() }
+                }
+            }
+            if modules.menstrual {
+                layerToggleRow("生理期节律", tint: Palette.pink, isOn: layers.showMenstrual) {
+                    store.updateCalendarLayers { $0.showMenstrual.toggle() }
+                }
+            }
+            if modules.recurringBills {
+                layerToggleRow("周期耗材账单", tint: Palette.cyan, isOn: layers.showBills) {
+                    store.updateCalendarLayers { $0.showBills.toggle() }
+                }
+            }
+            if shiftsEnabled {
+                Divider()
+                Button {
+                    isLayersPopoverPresented = false
+                    withAnimation(batchAnimation) {
+                        batchMode = true
+                        batchDates = []
+                    }
+                } label: {
+                    Label("批量修改多天排班", systemImage: "checklist")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Palette.blue)
+                        .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(14)
+        .frame(width: 240)
+    }
+
+    private func layerToggleRow(_ title: String, tint: Color, isOn: Bool, action: @escaping () -> Void) -> some View {
+        Toggle(isOn: Binding(get: { isOn }, set: { _ in action() })) {
+            HStack(spacing: 8) {
+                Circle().fill(tint).frame(width: 8, height: 8)
+                Text(title).font(.subheadline.weight(.medium))
+            }
+        }
+        .tint(tint)
     }
 
     // MARK: - 顶部多图层开关与置顶倒数日条
@@ -441,6 +560,7 @@ private struct DayPanel: View {
     let onLogTracker: (TrackerDefinition) -> Void
 
     @Environment(ScheduleStore.self) private var store
+    @Environment(AppPreferences.self) private var preferences
     @Environment(\.showToast) private var showToast
     /// 哪一条日程正左滑开着，同一时间只开一条。
     @State private var openRow: String?
@@ -448,8 +568,16 @@ private struct DayPanel: View {
     var body: some View {
         let document = store.document
         let occurrences = store.occurrences(on: date)
+        let miniSummary = RhythmDialMath.build(for: date, document: document)
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .center, spacing: 10) {
+                MiniDial24hPreview(
+                    arcs: miniSummary.arcs,
+                    architecture: preferences.dialArchitecture,
+                    skinID: preferences.dialSkinID,
+                    overlapMode: preferences.schemeCOverlapMode,
+                    size: 42
+                )
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         Text(dateTitle)

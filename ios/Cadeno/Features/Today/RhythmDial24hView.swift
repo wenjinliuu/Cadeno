@@ -1,52 +1,36 @@
 import SwiftUI
 
-// MARK: - 24 小时三层节律表盘纯数据计算与交互几何（可单元测试）
+// MARK: - 24 小时节律表盘纯数据计算与交互几何（支持 A/B/C 三套架构、重叠压缩、跨天与针尖外浮窗，可单测）
 
-/// 三层同心轨道，与新 App Icon 三条阶梯胶囊颜色及产品功能一一对应。
+/// 三层同心轨道，与 App Icon 三条阶梯胶囊颜色及产品功能一一对应。
 enum DialLayer: Int, CaseIterable, Identifiable, Hashable, Sendable {
-    case rhythm = 0   // 外环 · 蓝（#2FA4FF）：排班 & 课表底座
-    case habits = 1   // 中环 · 绿（#32D583）：专注计时、运动与习惯打卡节点
-    case events = 2   // 内环 · 珊瑚橙（#FF6F47）：定时日程与待办时间块
+    case rhythm = 0   // 泳道 1 / 外环蓝（#2FA4FF）
+    case habits = 1   // 泳道 2 / 中环绿（#32D583）
+    case events = 2   // 泳道 3 / 内环珊瑚橙（#FF6F47）
 
     var id: Int { rawValue }
 
     var label: String {
         switch self {
-        case .rhythm: "排班·课表"
-        case .habits: "习惯·专注"
-        case .events: "日程"
+        case .rhythm: return "排班·课表"
+        case .habits: return "习惯·专注"
+        case .events: return "日程"
         }
     }
 
     var shortLabel: String {
         switch self {
-        case .rhythm: "节律"
-        case .habits: "习惯"
-        case .events: "日程"
+        case .rhythm: return "节律"
+        case .habits: return "习惯"
+        case .events: return "日程"
         }
     }
 
     var brandHex: String {
         switch self {
-        case .rhythm: "#2FA4FF"
-        case .habits: "#32D583"
-        case .events: "#FF6F47"
-        }
-    }
-
-    var gradientLightHex: String {
-        switch self {
-        case .rhythm: "#41B6FF"
-        case .habits: "#42E593"
-        case .events: "#FF7F57"
-        }
-    }
-
-    var gradientDeepHex: String {
-        switch self {
-        case .rhythm: "#1F94EF"
-        case .habits: "#20C371"
-        case .events: "#EF5F37"
+        case .rhythm: return "#2FA4FF"
+        case .habits: return "#32D583"
+        case .events: return "#FF6F47"
         }
     }
 
@@ -59,12 +43,12 @@ enum DialArcKind: String, Hashable, Sendable {
     case event
     case timer
 
-    /// 0 = 外环蓝（排班/课表），1 = 中环绿（专注/习惯），2 = 内环珊瑚橙（日程）
+    /// 0 = 蓝（排班/课表），1 = 绿（专注/习惯），2 = 珊瑚橙（日程）
     var lane: Int {
         switch self {
-        case .shift, .course: DialLayer.rhythm.rawValue
-        case .timer: DialLayer.habits.rawValue
-        case .event: DialLayer.events.rawValue
+        case .shift, .course: return DialLayer.rhythm.rawValue
+        case .timer: return DialLayer.habits.rawValue
+        case .event: return DialLayer.events.rawValue
         }
     }
 
@@ -74,10 +58,10 @@ enum DialArcKind: String, Hashable, Sendable {
 
     var badge: String {
         switch self {
-        case .shift: "班次"
-        case .course: "课程"
-        case .event: "日程"
-        case .timer: "专注"
+        case .shift: return "班次"
+        case .course: return "课程"
+        case .event: return "日程"
+        case .timer: return "专注"
         }
     }
 }
@@ -113,6 +97,9 @@ struct DialArc: Identifiable, Hashable, Sendable {
     let symbol: String
     let timeText: String
     let target: DialArcTarget
+    var crossesFromPrevious: Bool = false
+    var crossesToNext: Bool = false
+    var spanTag: String? = nil
 
     var durationMinutes: Double { max(0, endMinute - startMinute) }
     var isEditable: Bool { target.isTimeEditable }
@@ -122,7 +109,7 @@ struct DialArc: Identifiable, Hashable, Sendable {
     }
 }
 
-/// 当日在中环（绿）上点亮的习惯打卡 / 计数 / 数值记录节点。
+/// 当日点亮的习惯打卡 / 计数 / 数值记录节点。
 struct DialHabitNode: Identifiable, Hashable, Sendable {
     let id: String
     let trackerId: UUID
@@ -132,12 +119,38 @@ struct DialHabitNode: Identifiable, Hashable, Sendable {
     /// 0...1440 分钟
     let minute: Double
     let valueLabel: String
+    var isCompleted: Bool = true
 }
 
 enum DialDragMode: Hashable, Sendable {
     case startHandle
     case endHandle
     case moveBody(initialMinute: Double)
+}
+
+/// 方案 A / B 区间图着色后的泳道放置结果。
+struct PlacedLaneArc: Identifiable, Hashable, Sendable {
+    let arc: DialArc
+    let lane: Int
+    var id: String { arc.id }
+}
+
+/// 方案 C（单主宽环）径向分栏后的放置结果。
+struct PlacedSubLaneArc: Identifiable, Hashable, Sendable {
+    let arc: DialArc
+    let col: Int
+    let totalCols: Int
+    var id: String { arc.id }
+}
+
+/// 并发超过上限时聚合出的 `+N` 溢出气泡簇。
+struct DialOverflowCluster: Identifiable, Hashable, Sendable {
+    let id: String
+    let startMinute: Double
+    let endMinute: Double
+    let midMinute: Double
+    let arcs: [DialArc]
+    var count: Int { arcs.count }
 }
 
 enum RhythmDialMath {
@@ -149,13 +162,18 @@ enum RhythmDialMath {
         let totalHabits: Int
         let busyHours: Double
         let freeHours: Double
+        let overtimeHours: Double
+        let shiftEndMinute: Double
+        let shiftArcs: [DialArc]
+        let foregroundArcs: [DialArc]
     }
 
     static func build(for dateKey: String, document: ScheduleDocument, now: Date = Date()) -> Summary {
         var arcs: [DialArc] = []
         var habitNodes: [DialHabitNode] = []
+        var shiftEndMinute: Double = 18 * 60
 
-        // 1. 外环（蓝）：昨日跨零点班次的今晨延续段 + 今日主班次 + 课程
+        // 1. 排班底座（昨日跨零点延续 + 今日主班次）
         if document.enabledModules.shifts,
            let todayNum = DayNumber.of(dateKey) {
             let yesterdayKey = DayNumber.key(todayNum - 1)
@@ -169,10 +187,12 @@ enum RhythmDialMath {
                         kind: .shift,
                         startMinute: 0,
                         endMinute: Double(e),
-                        colorHex: DialLayer.rhythm.brandHex,
+                        colorHex: yShift.color,
                         symbol: "moon.fill",
                         timeText: "00:00–\(times.end)",
-                        target: .shift(dateKey: yesterdayKey, shiftId: yShift.id, isOvernightContinuation: true)
+                        target: .shift(dateKey: yesterdayKey, shiftId: yShift.id, isOvernightContinuation: true),
+                        crossesFromPrevious: true,
+                        spanTag: "续昨日"
                     ))
                 }
             }
@@ -184,22 +204,26 @@ enum RhythmDialMath {
                     let crosses = e <= s
                     let endMin = crosses ? 1440 : e
                     if endMin > s {
+                        shiftEndMinute = Double(endMin)
                         arcs.append(DialArc(
                             id: "shift-\(dateKey)-\(shift.id)",
                             title: shift.name,
                             kind: .shift,
                             startMinute: Double(s),
                             endMinute: Double(endMin),
-                            colorHex: DialLayer.rhythm.brandHex,
+                            colorHex: shift.color,
                             symbol: crosses ? "moon.stars.fill" : "sun.max.fill",
                             timeText: crosses ? "\(times.start)–次日 \(times.end)" : "\(times.start)–\(times.end)",
-                            target: .shift(dateKey: dateKey, shiftId: shift.id, isOvernightContinuation: false)
+                            target: .shift(dateKey: dateKey, shiftId: shift.id, isOvernightContinuation: false),
+                            crossesToNext: crosses,
+                            spanTag: crosses ? "→次日\(times.end)" : nil
                         ))
                     }
                 }
             }
         }
 
+        // 2. 课程
         if document.enabledModules.courses {
             for course in CourseScheduleEngine.courses(on: dateKey, config: document.courseSchedule) {
                 if let s = EventClock.minutes(course.startTime), let e = EventClock.minutes(course.endTime), e > s {
@@ -209,7 +233,7 @@ enum RhythmDialMath {
                         kind: .course,
                         startMinute: Double(s),
                         endMinute: Double(e),
-                        colorHex: DialLayer.rhythm.brandHex,
+                        colorHex: course.colorHex,
                         symbol: "graduationcap.fill",
                         timeText: "\(course.startTime)–\(course.endTime)",
                         target: .course(courseId: course.id)
@@ -218,7 +242,7 @@ enum RhythmDialMath {
             }
         }
 
-        // 2. 中环（绿）：今日专注/健身计时弧段 + 习惯打卡/计数/数值记录星点
+        // 3. 专注计时弧段 + 习惯星点
         var completedHabits = 0
         let activeTrackers = document.enabledModules.trackers ? document.activeTrackers : []
         if document.enabledModules.trackers {
@@ -247,7 +271,7 @@ enum RhythmDialMath {
                         kind: .timer,
                         startMinute: s,
                         endMinute: max(s + 15, e),
-                        colorHex: DialLayer.habits.brandHex,
+                        colorHex: tracker.colorHex,
                         symbol: tracker.iconName,
                         timeText: "\(startStr)–\(endStr)",
                         target: .timerLog(logId: log.id, trackerId: tracker.id)
@@ -256,11 +280,11 @@ enum RhythmDialMath {
                     seenNonTimedTracker.insert(tracker.id)
                     let comps = ScheduleCalendar.calendar.dateComponents([.hour, .minute], from: log.timestamp)
                     var minute = Double((comps.hour ?? 9) * 60 + (comps.minute ?? 0))
-                    // DemoData 等仅按天构造的午夜时间戳（00:00）散开到日间黄金时段，避免全部重叠在 00 点
                     if minute < 5 {
                         minute = Double(480 + (tracker.sortOrder % 8) * 95)
                     }
                     let dayTotal = TrackerEngine.dayTotal(for: tracker, on: dateKey, in: document.trackerLogs)
+                    let isDone = TrackerEngine.isCompleted(for: tracker, on: dateKey, in: document.trackerLogs)
                     habitNodes.append(DialHabitNode(
                         id: "habit-\(tracker.id.uuidString)",
                         trackerId: tracker.id,
@@ -268,7 +292,8 @@ enum RhythmDialMath {
                         symbol: tracker.iconName,
                         colorHex: tracker.colorHex,
                         minute: min(1420, max(20, minute)),
-                        valueLabel: TrackerEngine.formattedValue(dayTotal, for: tracker)
+                        valueLabel: TrackerEngine.formattedValue(dayTotal, for: tracker),
+                        isCompleted: isDone
                     ))
                 }
             }
@@ -287,7 +312,7 @@ enum RhythmDialMath {
                     kind: .timer,
                     startMinute: s,
                     endMinute: min(1440, e),
-                    colorHex: DialLayer.habits.brandHex,
+                    colorHex: tracker.colorHex,
                     symbol: tracker.iconName,
                     timeText: "\(startStr)–现在",
                     target: .activeTimer(trackerId: tracker.id)
@@ -295,31 +320,72 @@ enum RhythmDialMath {
             }
         }
 
-        // 3. 内环（珊瑚橙）：今日定时日程时间块
+        // 4. 今日定时日程时间块（含跨天 / 跨夜平口识别与自定义色保留）
         let shiftDays = EventEngine.shiftDays(of: document)
         let occurrences = EventEngine.occurrences(of: document.events, on: dateKey, shiftDays: shiftDays)
         for occ in occurrences where !occ.event.isAllDay {
-            if let s = EventClock.minutes(occ.event.startTime), let e = EventClock.minutes(occ.event.endTime) {
-                let endMin = e > s ? e : min(1440, s + 60)
-                arcs.append(DialArc(
-                    id: "evt-\(occ.id)",
-                    title: occ.event.title,
-                    kind: .event,
-                    startMinute: Double(s),
-                    endMinute: Double(endMin),
-                    colorHex: DialLayer.events.brandHex,
-                    symbol: occ.event.symbol ?? "calendar",
-                    timeText: occ.event.timeLabel,
-                    target: .event(eventId: occ.event.id,
-                                   occurrenceDate: occ.startKey,
-                                   isRepeating: occ.event.recurrence.isRepeating,
-                                   isCompleted: occ.isCompleted)
-                ))
+            let endKey = DayNumber.key(occ.end)
+            let startsBefore = occ.startKey < dateKey
+            let endsAfter = endKey > dateKey
+            let rawStart = EventClock.minutes(occ.event.startTime) ?? 540
+            let rawEnd = EventClock.minutes(occ.event.endTime) ?? min(1440, rawStart + 60)
+
+            let s: Double
+            let e: Double
+            var fromPrev = startsBefore
+            var toNext = endsAfter
+            var tag: String?
+
+            if startsBefore && endsAfter {
+                s = 0
+                e = 1440
+                tag = "跨天"
+            } else if startsBefore {
+                s = 0
+                e = Double(max(30, rawEnd))
+                tag = "续昨日"
+            } else if endsAfter {
+                s = Double(rawStart)
+                e = 1440
+                tag = "→次日\(occ.event.endTime)"
+            } else if rawEnd < rawStart {
+                // 单日填写的跨夜时段（例如 22:30–01:30）
+                s = Double(rawStart)
+                e = 1440
+                toNext = true
+                tag = "→次日\(occ.event.endTime)"
+            } else {
+                s = Double(rawStart)
+                e = Double(rawEnd > rawStart ? rawEnd : min(1440, rawStart + 60))
+                fromPrev = false
             }
+
+            arcs.append(DialArc(
+                id: "evt-\(occ.id)",
+                title: occ.event.title,
+                kind: .event,
+                startMinute: s,
+                endMinute: e,
+                colorHex: occ.event.color,
+                symbol: occ.event.symbol ?? "calendar",
+                timeText: occ.event.timeLabel,
+                target: .event(eventId: occ.event.id,
+                               occurrenceDate: occ.startKey,
+                               isRepeating: occ.event.recurrence.isRepeating,
+                               isCompleted: occ.isCompleted),
+                crossesFromPrevious: fromPrev,
+                crossesToNext: toNext,
+                spanTag: tag
+            ))
         }
 
-        // 合并占用区间计算净忙碌与自由空隙时长
-        let intervals = arcs.map { ($0.startMinute, $0.endMinute) }.sorted { $0.0 < $1.0 }
+        let shiftArcs = arcs.filter { $0.kind == .shift }
+        let foregroundArcs = arcs.filter { $0.kind != .shift }
+        let overtimeHours = max(0, document.record(on: dateKey)?.manualOvertime ?? 0)
+
+        // 合并前景时间块计算净忙碌与自由空隙（排班不再把整天占满）
+        let measurePool = foregroundArcs.isEmpty ? arcs : foregroundArcs
+        let intervals = measurePool.map { ($0.startMinute, $0.endMinute) }.sorted { $0.0 < $1.0 }
         var merged: [(Double, Double)] = []
         for interval in intervals {
             if let last = merged.last, interval.0 <= last.1 {
@@ -337,27 +403,156 @@ enum RhythmDialMath {
             completedHabits: completedHabits,
             totalHabits: activeTrackers.count,
             busyHours: busyHours,
-            freeHours: freeHours
+            freeHours: freeHours,
+            overtimeHours: overtimeHours,
+            shiftEndMinute: shiftEndMinute,
+            shiftArcs: shiftArcs,
+            foregroundArcs: foregroundArcs
         )
+    }
+
+    // MARK: - 防重叠区间图着色（方案 A：3 泳道；方案 B：2 日程泳道）
+
+    static func assignLanes(_ arcs: [DialArc], maxLanes: Int) -> (placed: [PlacedLaneArc], overflows: [DialOverflowCluster]) {
+        guard maxLanes > 0 else { return ([], groupOverflows(arcs)) }
+        let sorted = arcs.sorted {
+            if $0.startMinute != $1.startMinute { return $0.startMinute < $1.startMinute }
+            return $0.durationMinutes > $1.durationMinutes
+        }
+        var laneEnds = Array(repeating: -1.0, count: maxLanes)
+        var placed: [PlacedLaneArc] = []
+        var overflow: [DialArc] = []
+
+        for arc in sorted {
+            if let idx = laneEnds.firstIndex(where: { $0 <= arc.startMinute + 1 }) {
+                laneEnds[idx] = arc.endMinute
+                placed.append(PlacedLaneArc(arc: arc, lane: idx))
+            } else {
+                overflow.append(arc)
+            }
+        }
+        return (placed, groupOverflows(overflow))
+    }
+
+    // MARK: - 方案 C 连通分量径向分栏（支持细线压缩 ≤6 道 或 上限 3 道 +N）
+
+    static func assignSubLanes(_ arcs: [DialArc], maxCols: Int) -> (placed: [PlacedSubLaneArc], overflows: [DialOverflowCluster]) {
+        guard maxCols > 0 else { return ([], groupOverflows(arcs)) }
+        let sorted = arcs.sorted {
+            if $0.startMinute != $1.startMinute { return $0.startMinute < $1.startMinute }
+            return $0.durationMinutes > $1.durationMinutes
+        }
+        var groups: [[DialArc]] = []
+        var current: [DialArc] = []
+        var currentMax = -1.0
+        for arc in sorted {
+            if current.isEmpty || arc.startMinute < currentMax - 1 {
+                current.append(arc)
+                currentMax = max(currentMax, arc.endMinute)
+            } else {
+                groups.append(current)
+                current = [arc]
+                currentMax = arc.endMinute
+            }
+        }
+        if !current.isEmpty { groups.append(current) }
+
+        var placed: [PlacedSubLaneArc] = []
+        var overflow: [DialArc] = []
+        for grp in groups {
+            var colEnds: [Double] = []
+            var gPlaced: [(DialArc, Int)] = []
+            for arc in grp {
+                if let c = colEnds.firstIndex(where: { $0 <= arc.startMinute + 1 }) {
+                    colEnds[c] = arc.endMinute
+                    gPlaced.append((arc, c))
+                } else if colEnds.count < maxCols {
+                    let c = colEnds.count
+                    colEnds.append(arc.endMinute)
+                    gPlaced.append((arc, c))
+                } else {
+                    overflow.append(arc)
+                }
+            }
+            let totalCols = max(1, colEnds.count)
+            for (arc, col) in gPlaced {
+                placed.append(PlacedSubLaneArc(arc: arc, col: col, totalCols: totalCols))
+            }
+        }
+        return (placed, groupOverflows(overflow))
+    }
+
+    private static func groupOverflows(_ items: [DialArc]) -> [DialOverflowCluster] {
+        guard !items.isEmpty else { return [] }
+        let sorted = items.sorted { $0.startMinute < $1.startMinute }
+        var buckets: [(start: Double, end: Double, arcs: [DialArc])] = []
+        for arc in sorted {
+            if let lastIdx = buckets.indices.last, arc.startMinute < buckets[lastIdx].end + 30 {
+                buckets[lastIdx].arcs.append(arc)
+                buckets[lastIdx].end = max(buckets[lastIdx].end, arc.endMinute)
+            } else {
+                buckets.append((arc.startMinute, arc.endMinute, [arc]))
+            }
+        }
+        return buckets.enumerated().map { idx, b in
+            DialOverflowCluster(
+                id: "ov-\(idx)-\(Int(b.start))",
+                startMinute: b.start,
+                endMinute: b.end,
+                midMinute: (b.start + b.end) / 2.0,
+                arcs: b.arcs
+            )
+        }
+    }
+
+    /// 针尖外侧悬浮新建胶囊的智能中心坐标（不裁边，且靠左右边沿时自动垂直避开针尖微光端点）。
+    static func needleTipPillCenter(minute: Double,
+                                    stageSize: CGSize,
+                                    pillSize: CGSize,
+                                    tipRadius: CGFloat,
+                                    anchorRadius: CGFloat,
+                                    verticalSafeInset: CGFloat = 24) -> CGPoint {
+        let center = CGPoint(x: stageSize.width / 2, y: stageSize.height / 2)
+        let tip = point(minute: minute, radius: tipRadius, center: center)
+        let anchor = point(minute: minute, radius: anchorRadius, center: center)
+        let halfW = pillSize.width / 2
+        let halfH = pillSize.height / 2
+
+        var cx = max(halfW + 4, min(stageSize.width - halfW - 4, anchor.x))
+        var cy = max(halfH + verticalSafeInset, min(stageSize.height - halfH - verticalSafeInset, anchor.y))
+
+        // 若夹紧后胶囊盖住针尖，先沿垂直方向挪开；顶部 00:00 / 底部 12:00 垂直空间不足时再横向避让
+        if tip.x >= cx - halfW - 6 && tip.x <= cx + halfW + 6 &&
+           tip.y >= cy - halfH - 6 && tip.y <= cy + halfH + 6 {
+            let candidateY = tip.y >= center.y
+                ? min(stageSize.height - halfH - verticalSafeInset, tip.y + halfH + 14)
+                : max(halfH + verticalSafeInset, tip.y - halfH - 14)
+            if abs(tip.y - candidateY) >= halfH + 6 {
+                cy = candidateY
+            } else {
+                let goRight = tip.x <= center.x
+                cx = goRight
+                    ? min(stageSize.width - halfW - 4, tip.x + halfW + 14)
+                    : max(halfW + 4, tip.x - halfW - 14)
+            }
+        }
+        return CGPoint(x: cx, y: cy)
     }
 
     // MARK: - 表盘坐标与拖拽调时纯数学函数
 
-    /// 将表盘上的点击/拖拽点换算成 0..<1440 分钟（12 点钟方向为 00:00，顺时针旋转）。
     static func minute(for point: CGPoint, center: CGPoint) -> Double {
         var angle = atan2(point.y - center.y, point.x - center.x) + .pi / 2
         if angle < 0 { angle += 2 * .pi }
         return angle / (2 * .pi) * 1440.0
     }
 
-    /// 按步长（默认 15 分钟）吸附，便于单手精准调时。
     static func snap(_ minute: Double, step: Int = 15) -> Int {
         guard step > 1 else { return max(0, min(1439, Int(minute.rounded()))) }
         let rounded = Int((minute / Double(step)).rounded()) * step
         return max(0, min(1439, rounded))
     }
 
-    /// 计算弧段在直拖起止端点或整段平移后的新起止分钟（保持至少 15 分钟，不越过 00:00 / 23:59）。
     static func adjustedRange(originalStart: Int,
                               originalEnd: Int,
                               mode: DialDragMode,
@@ -379,7 +574,6 @@ enum RhythmDialMath {
             return (safeStart, min(1439, nextEnd))
 
         case let .moveBody(initialMinute):
-            // 处理跨 00:00 零点时的最短有向角差
             var delta = pointerMinute - initialMinute
             if delta > 720 { delta -= 1440 }
             if delta < -720 { delta += 1440 }
@@ -389,13 +583,11 @@ enum RhythmDialMath {
         }
     }
 
-    /// 找出紫色指针指向某一时刻时，三层轨道上正覆盖该时刻的全部弧段。
     static func activeArcs(at minute: Double, in arcs: [DialArc]) -> [DialArc] {
         arcs.filter { minute >= $0.startMinute && minute <= $0.endMinute }
             .sorted { $0.kind.lane < $1.kind.lane }
     }
 
-    /// 根据触摸点距圆心的距离判断最接近哪一层轨道。
     static func nearestLayer(distance: CGFloat, outerR: CGFloat, midR: CGFloat, innerR: CGFloat) -> DialLayer {
         let d0 = abs(distance - outerR)
         let d1 = abs(distance - midR)
@@ -405,1041 +597,1822 @@ enum RhythmDialMath {
         return .events
     }
 
-    /// 表盘某角度（分钟）在指定半径上的笛卡尔坐标。
     static func point(minute: Double, radius: CGFloat, center: CGPoint) -> CGPoint {
         let angle = minute / 1440.0 * 2.0 * .pi - .pi / 2
         return CGPoint(x: center.x + cos(angle) * radius, y: center.y + sin(angle) * radius)
     }
+
+    static func formatMinute(_ minute: Double) -> String {
+        let rounded = max(0, min(1440, Int(minute.rounded())))
+        if rounded == 1440 { return "24:00" }
+        return String(format: "%02d:%02d", rounded / 60, rounded % 60)
+    }
 }
 
-// MARK: - 24 小时三层清透玻璃指针节律表盘（无卡片底，直接呈现于纯白 / 纯黑画布）
+// MARK: - 24 小时可切换三套架构节律表盘（带四角液态玻璃微组件、原地气泡与针尖外侧新建浮窗）
 
 struct RhythmDial24hView: View {
     let dateKey: String
     let document: ScheduleDocument
+    let monthOvertimeHours: Double
     let onAdjustTimeline: () -> Void
-    let onCreateEventAt: (Int) -> Void
+    let onCreateEventRange: (Int, Int?) -> Void
     let onEditEventId: (String, String) -> Void
     let onToggleEventCompletion: (String, String) -> Void
     let onCommitEventTime: (String, Int, Int) -> Void
     let onCommitShiftTime: (String, Int, Int) -> Void
     let onOpenShiftEditor: () -> Void
+    let onAssignTodayShift: (String) -> Void
+    let onAddOvertime: (Double) -> Void
+    let onClearOvertime: () -> Void
+    let onSetCompensation: (CompensationMode) -> Void
+    let onDropMood: (MoodLevel) -> Void
+    let onQuickLogTracker: (TrackerDefinition) -> Void
+    let onAddQuickReminder: (String, Int) -> Void
     let onOpenTimer: () -> Void
-    let onOpenHabits: () -> Void
-    let onOpenMood: () -> Void
+    let onOpenFullMoodSheet: () -> Void
     let onOpenCountdown: (Countdown) -> Void
 
+    @Environment(AppPreferences.self) private var preferences
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var selectedArcID: String?
-    @State private var focusedLayer: DialLayer?
-    /// 用户主动拨动紫色玻璃针或点按空白时段时的目标分钟（nil 表示跟随真实时钟实时微转）
+    @State private var focusedLaneIndex: Int?
     @State private var scrubbedMinute: Double?
-    /// 拖动弧段或起止端点时的实时预览区间（未松手前即时反馈，松手落盘）
+    @State private var tipPillVisible = false
+    @State private var pauseTask: Task<Void, Never>?
     @State private var liveDragPreview: (arcID: String, start: Int, end: Int)?
+    @State private var liveDrawRange: (start: Int, end: Int)?
     @State private var activeDrag: ActiveDialDrag?
-    @State private var hapticQuarterTick: Int = -1
+    @State private var hapticQuarterTick = -1
+
+    // Tier 1 原地液态玻璃气泡状态
+    @State private var showReminderPopover = false
+    @State private var showHabitPopover = false
+    @State private var showMoodPopover = false
+    @State private var showWorkPopover = false
+    @State private var overlapPopoverMinute: Double?
+    @State private var quickReminderTitle = ""
+    @State private var quickReminderDays = 2
 
     private enum ActiveDialDrag: Equatable {
         case pointer
+        case drawPending(anchorMinute: Int)
+        case draw(anchorMinute: Int)
         case arc(arc: DialArc, mode: DialDragMode)
     }
 
-    // 316pt 大表盘核心几何：三层同心胶囊轨道 + 中央净空读数区 + 宽松报时刻度边距
     private let dialSize: CGFloat = 316
     private var center: CGPoint { CGPoint(x: dialSize / 2, y: dialSize / 2) }
-    private let outerRadius: CGFloat = 115
-    private let middleRadius: CGFloat = 92
-    private let innerRadius: CGFloat = 70
+    private let outerRadius: CGFloat = 109
+    private let middleRadius: CGFloat = 91
+    private let innerRadius: CGFloat = 73
 
-    private func radius(for layer: DialLayer) -> CGFloat {
-        switch layer {
-        case .rhythm: outerRadius
-        case .habits: middleRadius
-        case .events: innerRadius
-        }
-    }
-
-    private func strokeWidth(for layer: DialLayer) -> CGFloat {
-        switch layer {
-        case .rhythm: 16.5
-        case .habits: 15.5
-        case .events: 14.5
-        }
+    private var spec: DialSkinSpec { preferences.dialSkinID.spec }
+    private var arch: DialArchitecture { preferences.dialArchitecture }
+    private var isDarkCanvas: Bool {
+        colorScheme == .dark || preferences.dialSkinID == .deepSpace || preferences.dialSkinID == .chronoTi
     }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
             let summary = RhythmDialMath.build(for: dateKey, document: document, now: ctx.date)
-            let displayArcs = resolvedArcs(from: summary.arcs)
-            let selectedArc = displayArcs.first { $0.id == selectedArcID }
+            let displayForeground = resolvedArcs(from: summary.foregroundArcs)
+            let displayShift = resolvedArcs(from: summary.shiftArcs)
+            let layout = computeLayout(foreground: displayForeground)
+            let selectedArc = (displayForeground + displayShift).first { $0.id == selectedArcID }
             let liveMinutes = exactMinute(from: ctx.date)
             let pointerMinutes = scrubbedMinute ?? liveMinutes
-            let activeUnderPointer = RhythmDialMath.activeArcs(at: pointerMinutes, in: displayArcs)
+            let hitsUnderPointer = RhythmDialMath.activeArcs(at: pointerMinutes, in: displayForeground)
 
-            VStack(spacing: 14) {
-                // 顶部两枚表盘外围微组件（左：今日排班/课表 · 右：习惯进度）
-                topComplicationsRow(summary: summary)
+            VStack(spacing: 10) {
+                // 顶部两枚表盘外围微组件（左上：临近提醒雷达 · 右上：今日习惯微环）
+                if preferences.dialCornerStyle != .hidden {
+                    topCornersRow(summary: summary)
+                }
 
-                // 核心 24 小时三层圆形表盘（直接浮于纯白/纯黑画布，无卡片外框）
+                // 核心 24h 圆形表盘（无卡片背景，直接呈现在画布上）
                 ZStack {
                     dialCanvas(
-                        arcs: displayArcs,
-                        habitNodes: summary.habitNodes,
+                        layout: layout,
+                        shiftArcs: displayShift,
+                        summary: summary,
                         selectedID: selectedArcID,
-                        focusedLayer: focusedLayer
+                        focusedLane: focusedLaneIndex,
+                        drawRange: liveDrawRange
                     )
                     .frame(width: dialSize, height: dialSize)
-                    .contentShape(Circle())
-                    .onTapGesture { location in
-                        handleTap(at: location, in: displayArcs)
-                    }
 
-                    // 紫色清透玻璃指针（实时微转，且可直接按住针体 360° 顺滑拨动，不与页面纵向滚动冲突）
-                    purpleGlassPointer(at: pointerMinutes, isScrubbing: scrubbedMinute != nil || activeDrag == .pointer)
-                        .frame(width: dialSize, height: dialSize)
-
-                    // 选中可编辑弧段的起止触控拖拽手柄（高优先级圆周拖动手势，360° 不被 ScrollView 抢占）
-                    if let arc = selectedArc, arc.isEditable {
-                        arcDragHandles(for: arc)
-                            .frame(width: dialSize, height: dialSize)
-                    }
-
-                    // 表盘中央净空读数区
+                    // 中央 3 态读数区（空闲轻点轮换，巡航/选中轻点立即归位）
                     centerReadout(
-                        now: ctx.date,
                         summary: summary,
+                        liveMinutes: liveMinutes,
                         selectedArc: selectedArc,
-                        pointerMinutes: pointerMinutes,
-                        activeUnderPointer: activeUnderPointer
+                        hitsUnderPointer: hitsUnderPointer
                     )
-                    .frame(width: 112, height: 112)
+                    .frame(width: 122)
+                    .contentShape(Circle())
+                    .onTapGesture {
+                        if scrubbedMinute != nil || selectedArcID != nil || focusedLaneIndex != nil {
+                            resetToNow()
+                        } else {
+                            withAnimation(.snappy(duration: 0.22)) {
+                                preferences.dialCenterMode = preferences.dialCenterMode.next()
+                            }
+                        }
+                    }
+
+                    // 紫色清透玻璃指针（显式 frame 锐利 9.5pt 针体，避免 iOS 26 .glassEffect 小控件膨胀成圆团）
+                    purpleGlassPointer(
+                        at: pointerMinutes,
+                        isScrubbing: scrubbedMinute != nil || activeDrag == .pointer,
+                        showTipTether: scrubbedMinute != nil && tipPillVisible && preferences.needleTipPillMode != .off
+                    )
+                    .frame(width: dialSize, height: dialSize)
                     .allowsHitTesting(false)
+
+                    // 并发溢出 +N 玻璃角标
+                    ForEach(layout.overflows) { cluster in
+                        let pt = RhythmDialMath.point(minute: cluster.midMinute, radius: 124, center: center)
+                        Button {
+                            overlapPopoverMinute = cluster.midMinute
+                        } label: {
+                            Text("+\(cluster.count)")
+                                .font(.system(size: 10, weight: .heavy, design: .rounded))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 6.5)
+                                .padding(.vertical, 2.5)
+                                .background(
+                                    LinearGradient(colors: [Palette.brandViolet, Color(hexString: "#6D28D9")],
+                                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                                    in: Capsule()
+                                )
+                                .overlay(Capsule().strokeBorder(.white.opacity(0.9), lineWidth: 1.2))
+                                .shadow(color: Palette.brandViolet.opacity(0.35), radius: 5, y: 2)
+                                .contentShape(Rectangle().inset(by: -12))
+                        }
+                        .buttonStyle(.plain)
+                        .position(pt)
+                        .accessibilityLabel("还有 \(cluster.count) 条重叠日程")
+                    }
+
+                    // 针尖外侧液态玻璃快捷新建 / 重叠浮窗
+                    if let sm = scrubbedMinute, tipPillVisible, preferences.needleTipPillMode != .off {
+                        needleTipFloatingPill(minute: sm, hits: hitsUnderPointer)
+                            .transition(.scale(scale: 0.78).combined(with: .opacity))
+                    }
                 }
                 .frame(width: dialSize, height: dialSize)
-                .coordinateSpace(name: "CadenoDialSpace")
+                .contentShape(Circle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            handleDragChanged(value: value,
+                                              layout: layout,
+                                              pointerMinutes: pointerMinutes)
+                        }
+                        .onEnded { value in
+                            handleDragEnded(value: value,
+                                            layout: layout,
+                                            liveMinutes: liveMinutes,
+                                            pointerMinutes: pointerMinutes)
+                        }
+                )
+                .popover(isPresented: Binding(
+                    get: { overlapPopoverMinute != nil },
+                    set: { if !$0 { overlapPopoverMinute = nil } }
+                ), arrowEdge: .top) {
+                    if let m = overlapPopoverMinute {
+                        overlapListPopover(minute: m, arcs: displayForeground)
+                            .presentationCompactAdaptation(.popover)
+                    }
+                }
                 .sensoryFeedback(.selection, trigger: hapticQuarterTick)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(dialAccessibilityLabel(summary: summary, selectedArc: selectedArc, pointerMinutes: pointerMinutes))
-                .accessibilityHint("轻点三层弧段选中并拖动起止端点调时，按住紫色玻璃针可旋转查看任意时刻，点空白处可新建日程")
 
-                // 底部两枚表盘外围微组件（左：今日心情笑脸球 · 右：临近倒数日或快捷新建）
-                bottomComplicationsRow(summary: summary)
+                // 底部两枚表盘外围微组件（左下：心情琉璃球 · 右下：5×8 轻记加班 / 今日班次）
+                if preferences.dialCornerStyle != .hidden {
+                    bottomCornersRow(summary: summary)
+                }
 
-                // 动态浮层条：选中弧段时进入直拖调时/快捷编辑条；拨动指针时进入此刻快捷新建条；平时展示三层色标图例
-                dynamicInspectorStrip(
+                // 底部轻量图例 / 选中弧段微调条
+                bottomInspectorBar(
                     selectedArc: selectedArc,
-                    pointerMinutes: pointerMinutes,
-                    activeUnderPointer: activeUnderPointer
+                    hitsUnderPointer: hitsUnderPointer
                 )
             }
-            .frame(maxWidth: .infinity)
-        }
-    }
-
-    // MARK: - 四角外围微组件（融合排班 / 习惯 / 心情 / 倒数日，均带 >=44pt 触控热区）
-
-    private func topComplicationsRow(summary: RhythmDialMath.Summary) -> some View {
-        let todayRecord = document.record(on: dateKey)
-        let todayShift = todayRecord.flatMap { $0.planned ? document.shift($0.shiftId) : nil }
-        let todayCourses = document.enabledModules.courses
-            ? CourseScheduleEngine.courses(on: dateKey, config: document.courseSchedule)
-            : []
-
-        return GlassGroup(spacing: 10) {
-            HStack(spacing: 10) {
-                if document.enabledModules.shifts {
-                    Button(action: onOpenShiftEditor) {
-                        HStack(spacing: 7) {
-                            if let shift = todayShift, let rec = todayRecord {
-                                Circle()
-                                    .fill(Palette.brandBlue)
-                                    .frame(width: 8, height: 8)
-                                Text(shift.name)
-                                    .font(.caption.weight(.bold))
-                                    .foregroundStyle(.primary)
-                                let range = rec.fullRange(for: shift)
-                                if !range.isEmpty {
-                                    Text(range)
-                                        .font(.caption2.weight(.medium))
-                                        .monospacedDigit()
-                                        .foregroundStyle(.secondary)
-                                }
-                            } else {
-                                Image(systemName: "calendar.badge.plus")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(Palette.brandBlue)
-                                Text("安排班次")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.primary)
-                            }
-                        }
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 36)
-                        .glassPill(tint: Palette.brandBlue, interactive: true)
-                        .contentShape(Rectangle().inset(by: -4))
-                    }
-                    .buttonStyle(PressableIcon())
-                    .accessibilityLabel(todayShift.map { "今日班次：\($0.name)，点按调整" } ?? "今日未排班，点按安排班次")
-                } else if !todayCourses.isEmpty {
-                    Button(action: onAdjustTimeline) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "graduationcap.fill")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(Palette.brandBlue)
-                            Text("今日 \(todayCourses.count) 节课")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.primary)
-                        }
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 36)
-                        .glassPill(tint: Palette.brandBlue, interactive: true)
-                        .contentShape(Rectangle().inset(by: -4))
-                    }
-                    .buttonStyle(PressableIcon())
-                    .accessibilityLabel("今日 \(todayCourses.count) 节课程，查看时间轴")
-                }
-
-                Spacer(minLength: 4)
-
-                if document.enabledModules.trackers && summary.totalHabits > 0 {
-                    Button(action: onOpenHabits) {
-                        HStack(spacing: 7) {
-                            miniHabitRing(done: summary.completedHabits, total: summary.totalHabits)
-                            Text("\(summary.completedHabits)/\(summary.totalHabits) 习惯")
-                                .font(.caption.weight(.semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(.primary)
-                        }
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 36)
-                        .glassPill(tint: Palette.brandGreen, interactive: true)
-                        .contentShape(Rectangle().inset(by: -4))
-                    }
-                    .buttonStyle(PressableIcon())
-                    .accessibilityLabel("今日习惯已完成 \(summary.completedHabits) 项，共 \(summary.totalHabits) 项，点按快速打卡")
-                }
+            .animation(.spring(response: 0.28, dampingFraction: 0.82), value: tipPillVisible)
+            .animation(.snappy(duration: 0.22), value: selectedArcID)
+            .onDisappear {
+                pauseTask?.cancel()
             }
         }
     }
 
-    private func bottomComplicationsRow(summary: RhythmDialMath.Summary) -> some View {
-        let todayMood = document.moodMoments.first { $0.dateKey == dateKey }
-        let nearestCountdown = document.enabledModules.countdowns
-            ? CountdownMath.sorted(document.countdowns, today: dateKey).first
-            : nil
+    // MARK: - 布局计算（A / B / C）
 
-        return GlassGroup(spacing: 10) {
-            HStack(spacing: 10) {
-                if document.enabledModules.moodJar {
-                    Button(action: onOpenMood) {
-                        HStack(spacing: 7) {
-                            if let latest = todayMood {
-                                MoodSmileyOrb(mood: latest.mood, size: 22)
-                                Text(latest.mood.shortLabel)
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.primary)
-                            } else {
-                                Image(systemName: "face.smiling")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(Palette.orange)
-                                Text("记心情")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.primary)
-                            }
-                        }
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 36)
-                        .glassPill(tint: todayMood.map { Color(hexString: $0.mood.colorHex) } ?? Palette.orange, interactive: true)
-                        .contentShape(Rectangle().inset(by: -4))
-                    }
-                    .buttonStyle(PressableIcon())
-                    .accessibilityLabel(todayMood.map { "今日心情：\($0.mood.label)，点按再记一颗笑脸球" } ?? "记录今日心情笑脸球")
-                }
+    private struct DialLayoutResult {
+        let rendered: [(arc: DialArc, radius: CGFloat, width: CGFloat, color: Color, laneIndex: Int)]
+        let overflows: [DialOverflowCluster]
+    }
 
-                Spacer(minLength: 4)
+    private func computeLayout(foreground: [DialArc]) -> DialLayoutResult {
+        switch arch {
+        case .smartThreeLane:
+            let radii: [CGFloat] = [outerRadius, middleRadius, innerRadius]
+            let widths: [CGFloat] = [14.5, 13.5, 12.5]
+            let res = RhythmDialMath.assignLanes(foreground, maxLanes: 3)
+            let items = res.placed.map { ($0.arc, radii[$0.lane], widths[$0.lane], spec.laneColor($0.lane), $0.lane) }
+            return DialLayoutResult(rendered: items, overflows: res.overflows)
 
-                if let active = document.activeTimer, let tracker = document.tracker(active.trackerId) {
-                    Button(action: onOpenTimer) {
-                        HStack(spacing: 6) {
-                            Circle()
-                                .fill(Palette.brandGreen)
-                                .frame(width: 7, height: 7)
-                            Text("\(tracker.name)计时中")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.primary)
-                        }
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 36)
-                        .glassPill(tint: Palette.brandGreen, interactive: true)
-                        .contentShape(Rectangle().inset(by: -4))
-                    }
-                    .buttonStyle(PressableIcon())
-                    .accessibilityLabel("查看正在进行的\(tracker.name)计时")
-                } else if let (cd, status) = nearestCountdown {
-                    Button {
-                        onOpenCountdown(cd)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: cd.symbol ?? "hourglass")
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(Palette.brandCoral)
-                            Text(cd.title)
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
-                            Text(status.isToday ? "今天" : "\(status.days)天")
-                                .font(.caption2.weight(.bold))
-                                .monospacedDigit()
-                                .foregroundStyle(Palette.brandCoral)
-                        }
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 36)
-                        .glassPill(tint: Palette.brandCoral, interactive: true)
-                        .contentShape(Rectangle().inset(by: -4))
-                    }
-                    .buttonStyle(PressableIcon())
-                    .accessibilityLabel("倒数日 \(cd.title)，\(status.isToday ? "就是今天" : "还有 \(status.days) 天")")
-                } else {
-                    Button {
-                        onCreateEventAt(RhythmDialMath.snap(exactMinute(from: Date()) + 30, step: 30))
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "plus.circle.fill")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(Palette.brandCoral)
-                            Text("记日程")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.primary)
-                        }
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 36)
-                        .glassPill(tint: Palette.brandCoral, interactive: true)
-                        .contentShape(Rectangle().inset(by: -4))
-                    }
-                    .buttonStyle(PressableIcon())
-                    .accessibilityLabel("快捷新建今日日程")
-                }
+        case .dualAndHabitStar:
+            let radii: [CGFloat] = [outerRadius, middleRadius, innerRadius]
+            let widths: [CGFloat] = [15.0, 14.0, 11.5]
+            let trackColors: [Color] = [spec.laneColor(0), spec.laneColor(2), spec.laneColor(1)]
+            let scheds = foreground.filter { $0.kind != .timer }
+            let timers = foreground.filter { $0.kind == .timer }
+            let res = RhythmDialMath.assignLanes(scheds, maxLanes: 2)
+            var items = res.placed.map { ($0.arc, radii[$0.lane], widths[$0.lane], trackColors[$0.lane], $0.lane) }
+            for t in timers {
+                items.append((t, innerRadius, widths[2], trackColors[2], 2))
             }
+            return DialLayoutResult(rendered: items, overflows: res.overflows)
+
+        case .singleWideRing:
+            let mainR: CGFloat = 92
+            let mainW: CGFloat = 35
+            let res = RhythmDialMath.assignSubLanes(foreground, maxCols: preferences.schemeCOverlapMode.maxColumns)
+            let items = res.placed.map { item -> (DialArc, CGFloat, CGFloat, Color, Int) in
+                let isFine = item.totalCols >= 4
+                let gap: CGFloat = isFine ? 1.5 : 2.5
+                let pad: CGFloat = isFine ? 4 : 6
+                let subW = max(3.6, (mainW - pad - CGFloat(item.totalCols - 1) * gap) / CGFloat(item.totalCols))
+                let rStart = mainR + (mainW - pad) / 2 - subW / 2
+                let r = rStart - CGFloat(item.col) * (subW + gap)
+                let col: Color = item.arc.kind == .timer
+                    ? spec.laneColor(1)
+                    : Color(hexString: item.arc.colorHex)
+                return (item.arc, r, subW, col, 0)
+            }
+            return DialLayoutResult(rendered: items, overflows: res.overflows)
         }
     }
 
-    private func miniHabitRing(done: Int, total: Int) -> some View {
-        let ratio = total > 0 ? Double(done) / Double(total) : 0
-        return ZStack {
-            Circle()
-                .stroke(Palette.brandGreen.opacity(0.22), lineWidth: 2.6)
-            Circle()
-                .trim(from: 0, to: max(0.05, ratio))
-                .stroke(Palette.brandGreen, style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-        }
-        .frame(width: 16, height: 16)
-        .accessibilityHidden(true)
-    }
+    // MARK: - 主表盘 Canvas 绘制
 
-    // MARK: - 表盘核心 Canvas（三层同心胶囊轨道 + 24h 精密刻度 + 习惯星点）
-
-    private func dialCanvas(arcs: [DialArc],
-                            habitNodes: [DialHabitNode],
+    private func dialCanvas(layout: DialLayoutResult,
+                            shiftArcs: [DialArc],
+                            summary: RhythmDialMath.Summary,
                             selectedID: String?,
-                            focusedLayer: DialLayer?) -> some View {
-        let isDark = colorScheme == .dark
-        return Canvas { context, size in
+                            focusedLane: Int?,
+                            drawRange: (start: Int, end: Int)?) -> some View {
+        Canvas { context, size in
             let c = CGPoint(x: size.width / 2, y: size.height / 2)
+            let dark = isDarkCanvas
+            let trackOp: Double = dark ? 0.18 : 0.14
 
-            // 1. 24 小时精致外圈刻度与 00/06/12/18 报时文字
-            for hour in 0..<24 {
-                let angle = Double(hour) / 24.0 * 2.0 * .pi - .pi / 2
-                let major = hour % 6 == 0
-                let mid = hour % 3 == 0 && !major
-                let tickInner = outerRadius + 13
-                let tickOuter = outerRadius + (major ? 20 : (mid ? 17.5 : 15.5))
-                var tick = Path()
-                tick.move(to: CGPoint(x: c.x + cos(angle) * tickInner, y: c.y + sin(angle) * tickInner))
-                tick.addLine(to: CGPoint(x: c.x + cos(angle) * tickOuter, y: c.y + sin(angle) * tickOuter))
+            // 1. 昼夜极光外光环（Pro 皮肤）
+            if spec.hasAuraRing {
+                let auraPath = Path(ellipseIn: CGRect(x: c.x - 120, y: c.y - 120, width: 240, height: 240))
                 context.stroke(
-                    tick,
-                    with: .color(Color.primary.opacity(major ? 0.45 : (mid ? 0.22 : 0.12))),
-                    style: StrokeStyle(lineWidth: major ? 1.8 : 1.0, lineCap: .round)
-                )
-
-                if major {
-                    let labelR = outerRadius + 32
-                    let pt = CGPoint(x: c.x + cos(angle) * labelR, y: c.y + sin(angle) * labelR)
-                    let text = Text(String(format: "%02d", hour))
-                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                        .foregroundStyle(.secondary)
-                    context.draw(text, at: pt, anchor: .center)
-                }
-            }
-
-            // 2. 三层标志性同心轨道底槽（始终保留外蓝 / 中绿 / 内珊瑚橙三层秩序感）
-            for layer in DialLayer.allCases {
-                let r = radius(for: layer)
-                let w = strokeWidth(for: layer)
-                let dimmed = focusedLayer != nil && focusedLayer != layer
-                let baseAlpha: Double = isDark ? 0.17 : 0.11
-                let track = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
-                context.stroke(
-                    track,
-                    with: .color(layer.color.opacity(dimmed ? baseAlpha * 0.45 : baseAlpha)),
-                    style: StrokeStyle(lineWidth: w, lineCap: .round)
-                )
-            }
-
-            // 3. 中环（绿）当日已打卡习惯微光珠点
-            let habitDimmed = (focusedLayer != nil && focusedLayer != .habits) || (selectedID != nil)
-            for node in habitNodes {
-                let pt = RhythmDialMath.point(minute: node.minute, radius: middleRadius, center: c)
-                let dotR: CGFloat = 5.2
-                let rect = CGRect(x: pt.x - dotR, y: pt.y - dotR, width: dotR * 2, height: dotR * 2)
-                context.fill(
-                    Path(ellipseIn: rect),
-                    with: .color(Palette.brandGreen.opacity(habitDimmed ? 0.35 : 0.95))
-                )
-                context.stroke(
-                    Path(ellipseIn: rect),
-                    with: .color(Color.white.opacity(isDark ? 0.45 : 0.85)),
-                    lineWidth: 1.4
-                )
-            }
-
-            // 4. 三层胶囊弧段（图标同源渐层 + 柔和镜面内高光）
-            for arc in arcs {
-                let layer = arc.kind.layer
-                let r = radius(for: layer)
-                let baseW = strokeWidth(for: layer)
-                let isSelected = selectedID == arc.id
-                let layerDimmed = focusedLayer != nil && focusedLayer != layer
-                let dimmed = (selectedID != nil && !isSelected) || layerDimmed
-
-                let startAngle = Angle.radians(arc.startMinute / 1440.0 * 2.0 * .pi - .pi / 2)
-                // 极短事件保留可见最小弧度，呈现饱满胶囊端点
-                let minSpan = 14.0
-                let effectiveEnd = max(arc.startMinute + minSpan, arc.endMinute)
-                let endAngle = Angle.radians(min(1440.0, effectiveEnd) / 1440.0 * 2.0 * .pi - .pi / 2)
-
-                var path = Path()
-                path.addArc(center: c, radius: r, startAngle: startAngle, endAngle: endAngle, clockwise: false)
-
-                let opacity: Double = arc.isCompleted
-                    ? (dimmed ? 0.20 : 0.48)
-                    : (dimmed ? 0.24 : 0.94)
-
-                let lightCol = Color(hexString: layer.gradientLightHex).opacity(opacity)
-                let deepCol = Color(hexString: layer.gradientDeepHex).opacity(opacity)
-
-                if isSelected {
-                    // 选中态外围柔光晕
-                    context.stroke(
-                        path,
-                        with: .color(layer.color.opacity(0.26)),
-                        style: StrokeStyle(lineWidth: baseW + 8, lineCap: .round)
-                    )
-                }
-
-                context.stroke(
-                    path,
+                    auraPath,
                     with: .linearGradient(
-                        Gradient(colors: [lightCol, deepCol]),
-                        startPoint: CGPoint(x: c.x - r, y: c.y - r),
-                        endPoint: CGPoint(x: c.x + r, y: c.y + r)
+                        Gradient(colors: [
+                            Color(hexString: "#FDE68A").opacity(0.36),
+                            Color(hexString: "#A7F3D0").opacity(0.30),
+                            Color(hexString: "#A5B4FC").opacity(0.32),
+                            Color(hexString: "#F9A8D4").opacity(0.28),
+                        ]),
+                        startPoint: .zero,
+                        endPoint: CGPoint(x: size.width, y: size.height)
                     ),
-                    style: StrokeStyle(lineWidth: isSelected ? baseW + 2.5 : baseW, lineCap: .round)
+                    lineWidth: 13
                 )
+            }
 
-                // 胶囊中心一道极轻镜面高光带，呼应液态玻璃图标质感
-                if !dimmed {
-                    context.stroke(
-                        path,
-                        with: .color(Color.white.opacity(isDark ? 0.16 : 0.26)),
-                        style: StrokeStyle(lineWidth: max(2, baseW * 0.22), lineCap: .round)
+            // 2. 排班底层浅扇区底光（可选）
+            if preferences.dialShiftStyle == .sectorWash {
+                for sArc in shiftArcs {
+                    let sector = makeSectorPath(center: c, innerR: 54, outerR: 120, startM: sArc.startMinute, endM: sArc.endMinute)
+                    context.fill(sector, with: .color(Color(hexString: sArc.colorHex).opacity(dark ? 0.14 : 0.08)))
+                }
+                let night = makeSectorPath(center: c, innerR: 54, outerR: 120, startM: 0, endM: 420)
+                context.fill(night, with: .color(Color(hexString: "#6366F1").opacity(dark ? 0.10 : 0.045)))
+            }
+
+            // 3. 排班极细 4pt 外缘色带（可选，不霸占粗主环）
+            if preferences.dialShiftStyle == .thinRim {
+                for sArc in shiftArcs {
+                    let p = makeArcPath(center: c, radius: 121, startM: sArc.startMinute, endM: sArc.endMinute)
+                    context.stroke(p, with: .color(Color(hexString: sArc.colorHex).opacity(0.60)),
+                                   style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                }
+            }
+
+            // 4. 5×8 / 手动加班琥珀外缘延伸弧 + `+Xh` 标签
+            if preferences.dialShiftStyle != .hidden && summary.overtimeHours > 0 {
+                let otStart = min(1410, summary.shiftEndMinute)
+                let otEnd = min(1438, otStart + summary.overtimeHours * 60)
+                if otEnd > otStart + 4 {
+                    let otR: CGFloat = 121
+                    let otPath = makeArcPath(center: c, radius: otR, startM: otStart, endM: otEnd)
+                    context.stroke(otPath, with: .color(Color(hexString: "#FFB020").opacity(0.96)),
+                                   style: StrokeStyle(lineWidth: 5.2, lineCap: .round))
+                    let mid = (otStart + otEnd) / 2
+                    let tip = RhythmDialMath.point(minute: mid, radius: otR + 14, center: c)
+                    let label = summary.overtimeHours.truncatingRemainder(dividingBy: 1) == 0
+                        ? "+\(Int(summary.overtimeHours))h"
+                        : String(format: "+%.1fh", summary.overtimeHours)
+                    let resolved = context.resolve(
+                        Text(label)
+                            .font(.system(size: 8.5, weight: .heavy, design: .rounded))
+                            .foregroundStyle(Color(hexString: "#D97706"))
                     )
+                    context.draw(resolved, at: tip)
+                }
+            }
+
+            // 5. 24h 精密报时刻度（精密腕表/手账纸感皮肤升级 48 细分刻度）
+            let totalTicks = spec.hasChronoTicks ? 48 : 24
+            let majorColor = spec.tickAccentHex.map { Color(hexString: $0).opacity(0.72) }
+                ?? Color.primary.opacity(dark ? 0.40 : 0.34)
+            let minorColor = Color.primary.opacity(dark ? 0.14 : 0.11)
+            for i in 0..<totalTicks {
+                let m = Double(i) / Double(totalTicks) * 1440.0
+                let isMajor = Int(m.rounded()) % 360 == 0
+                let isMid = !isMajor && Int(m.rounded()) % 180 == 0
+                let isHour = Int(m.rounded()) % 60 == 0
+                let rIn: CGFloat = 127
+                let rOut: CGFloat = isMajor ? 135 : (isMid ? 132.5 : (isHour ? 130.5 : 129))
+                let p1 = RhythmDialMath.point(minute: m, radius: rIn, center: c)
+                let p2 = RhythmDialMath.point(minute: m, radius: rOut, center: c)
+                var line = Path()
+                line.move(to: p1)
+                line.addLine(to: p2)
+                context.stroke(line, with: .color(isMajor ? majorColor : minorColor),
+                               style: StrokeStyle(lineWidth: isMajor ? 2.0 : (isHour ? 1.05 : 0.7), lineCap: .round))
+                if isMajor {
+                    let lp = RhythmDialMath.point(minute: m, radius: 146, center: c)
+                    let txt = String(format: "%02d", Int((m / 60).rounded()) % 24)
+                    let resolved = context.resolve(
+                        Text(txt)
+                            .font(.system(size: 10.5, weight: .heavy, design: .rounded))
+                            .foregroundStyle(Color.secondary)
+                    )
+                    context.draw(resolved, at: lp)
+                }
+            }
+
+            // 临近提醒雷达微光脉冲点（靠近左上角 22:00）
+            if let nearest = nearestUpcomingReminder, nearest.days <= 3 {
+                let rp = RhythmDialMath.point(minute: 1320, radius: 131, center: c)
+                let col = Color(hexString: nearest.color)
+                context.fill(Path(ellipseIn: CGRect(x: rp.x - 5.2, y: rp.y - 5.2, width: 10.4, height: 10.4)),
+                             with: .color(col.opacity(0.22)))
+                context.fill(Path(ellipseIn: CGRect(x: rp.x - 2.9, y: rp.y - 2.9, width: 5.8, height: 5.8)),
+                             with: .color(col.opacity(0.92)))
+            }
+
+            // 6. 底层轨道
+            switch arch {
+            case .smartThreeLane:
+                let radii: [CGFloat] = [outerRadius, middleRadius, innerRadius]
+                let widths: [CGFloat] = [14.5, 13.5, 12.5]
+                for i in 0..<3 {
+                    let dim = focusedLane != nil && focusedLane != i
+                    let rect = CGRect(x: c.x - radii[i], y: c.y - radii[i], width: radii[i] * 2, height: radii[i] * 2)
+                    context.stroke(Path(ellipseIn: rect),
+                                   with: .color(spec.laneColor(i).opacity(dim ? trackOp * 0.35 : trackOp)),
+                                   lineWidth: widths[i])
+                }
+                // 内缘习惯微珠（留足空间不遮挡中央提示文字）
+                let hR = innerRadius - 9.5
+                for node in summary.habitNodes {
+                    let p = RhythmDialMath.point(minute: node.minute, radius: hR, center: c)
+                    let r: CGFloat = 2.7
+                    let circle = Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
+                    context.fill(circle, with: .color(spec.laneColor(1).opacity(node.isCompleted ? 0.92 : 0.45)))
+                }
+
+            case .dualAndHabitStar:
+                let radii: [CGFloat] = [outerRadius, middleRadius, innerRadius]
+                let widths: [CGFloat] = [15.0, 14.0, 11.5]
+                let cols: [Color] = [spec.laneColor(0), spec.laneColor(2), spec.laneColor(1)]
+                for i in 0..<3 {
+                    let dim = focusedLane != nil && focusedLane != i
+                    let rect = CGRect(x: c.x - radii[i], y: c.y - radii[i], width: radii[i] * 2, height: radii[i] * 2)
+                    context.stroke(Path(ellipseIn: rect),
+                                   with: .color(cols[i].opacity(dim ? trackOp * 0.35 : trackOp)),
+                                   lineWidth: widths[i])
+                }
+
+            case .singleWideRing:
+                let mainR: CGFloat = 92
+                let mainW: CGFloat = 35
+                let focusHabit = focusedLane == 1
+                let dimHabit = focusedLane == 0
+                let dimMain = focusedLane == 1
+                let hRatio = summary.totalHabits > 0 ? Double(summary.completedHabits) / Double(summary.totalHabits) : 0
+                let outerHR: CGFloat = 116
+                context.stroke(
+                    Path(ellipseIn: CGRect(x: c.x - outerHR, y: c.y - outerHR, width: outerHR * 2, height: outerHR * 2)),
+                    with: .color(spec.laneColor(1).opacity(dimHabit ? 0.06 : 0.16)),
+                    lineWidth: focusHabit ? 4.4 : 2.8
+                )
+                if hRatio > 0 {
+                    let hp = makeArcPath(center: c, radius: outerHR, startM: 0, endM: max(20, hRatio * 1438))
+                    context.stroke(hp, with: .color(spec.laneColor(1).opacity(dimHabit ? 0.18 : 0.92)),
+                                   style: StrokeStyle(lineWidth: focusHabit ? 4.6 : 2.8, lineCap: .round))
+                }
+                context.stroke(
+                    Path(ellipseIn: CGRect(x: c.x - mainR, y: c.y - mainR, width: mainR * 2, height: mainR * 2)),
+                    with: .color(Color.primary.opacity(dimMain ? 0.025 : (dark ? 0.08 : 0.045))),
+                    lineWidth: mainW
+                )
+                for edgeR in [mainR + mainW / 2, mainR - mainW / 2] {
+                    context.stroke(
+                        Path(ellipseIn: CGRect(x: c.x - edgeR, y: c.y - edgeR, width: edgeR * 2, height: edgeR * 2)),
+                        with: .color(Color.primary.opacity(dimMain ? 0.03 : 0.09)),
+                        lineWidth: 0.75
+                    )
+                }
+            }
+
+            // 7. 前景时间块弧段（跨天使用独立 transparency layer，避免半透明端点重叠暗月牙）
+            for item in layout.rendered {
+                let arc = item.arc
+                let isSel = selectedID == arc.id
+                let dimmed = (selectedID != nil && !isSel) || (focusedLane != nil && focusedLane != item.laneIndex)
+                let alpha: Double = arc.isCompleted ? (dimmed ? 0.16 : 0.44) : (dimmed ? 0.22 : 0.95)
+                let isCross = arc.crossesFromPrevious || arc.crossesToNext
+                let cap: CGLineCap = isCross ? .butt : .round
+                let sw = isSel ? item.width + 2.2 : item.width
+                let path = makeArcPath(center: c, radius: item.radius, startM: arc.startMinute, endM: arc.endMinute)
+
+                if isSel {
+                    context.stroke(path, with: .color(item.color.opacity(0.24)),
+                                   style: StrokeStyle(lineWidth: item.width + 8, lineCap: cap))
+                }
+
+                if isCross {
+                    context.drawLayer { layer in
+                        layer.opacity = alpha
+                        layer.stroke(path, with: .color(item.color),
+                                     style: StrokeStyle(lineWidth: sw, lineCap: .butt))
+                        if arc.crossesFromPrevious && !arc.crossesToNext {
+                            let pe = RhythmDialMath.point(minute: arc.endMinute, radius: item.radius, center: c)
+                            layer.fill(Path(ellipseIn: CGRect(x: pe.x - sw / 2, y: pe.y - sw / 2, width: sw, height: sw)),
+                                       with: .color(item.color))
+                        }
+                        if arc.crossesToNext && !arc.crossesFromPrevious {
+                            let ps = RhythmDialMath.point(minute: arc.startMinute, radius: item.radius, center: c)
+                            layer.fill(Path(ellipseIn: CGRect(x: ps.x - sw / 2, y: ps.y - sw / 2, width: sw, height: sw)),
+                                       with: .color(item.color))
+                        }
+                    }
+                } else {
+                    context.stroke(path, with: .color(item.color.opacity(alpha)),
+                                   style: StrokeStyle(lineWidth: sw, lineCap: .round))
+                }
+
+                // 中心镜面高光细线
+                if !dimmed && item.width >= 6 {
+                    context.stroke(path, with: .color(.white.opacity(dark ? 0.18 : 0.28)),
+                                   style: StrokeStyle(lineWidth: max(1.2, item.width * 0.19), lineCap: cap))
+                }
+
+                // 跨天平口接续小白点
+                if arc.crossesFromPrevious {
+                    let ps = RhythmDialMath.point(minute: arc.startMinute + 6, radius: item.radius, center: c)
+                    let dr = min(2.1, item.width * 0.22)
+                    context.fill(Path(ellipseIn: CGRect(x: ps.x - dr, y: ps.y - dr, width: dr * 2, height: dr * 2)),
+                                 with: .color(.white.opacity(0.92)))
+                }
+                if arc.crossesToNext {
+                    let pe = RhythmDialMath.point(minute: arc.endMinute - 8, radius: item.radius, center: c)
+                    let dr = min(2.1, item.width * 0.22)
+                    context.fill(Path(ellipseIn: CGRect(x: pe.x - dr, y: pe.y - dr, width: dr * 2, height: dr * 2)),
+                                 with: .color(.white.opacity(0.92)))
+                }
+
+                // 选中态起止白点手柄
+                if isSel && arc.isEditable {
+                    for m in [arc.startMinute, arc.endMinute] {
+                        let pt = RhythmDialMath.point(minute: m, radius: item.radius, center: c)
+                        let hr: CGFloat = 7.8
+                        let rect = CGRect(x: pt.x - hr, y: pt.y - hr, width: hr * 2, height: hr * 2)
+                        context.fill(Path(ellipseIn: rect), with: .color(.white))
+                        context.stroke(Path(ellipseIn: rect), with: .color(item.color), lineWidth: 2.8)
+                    }
+                }
+            }
+
+            // 方案 B 内绿环上的习惯珠
+            if arch == .dualAndHabitStar {
+                for node in summary.habitNodes {
+                    let p = RhythmDialMath.point(minute: node.minute, radius: innerRadius, center: c)
+                    let r: CGFloat = node.isCompleted ? 5.2 : 3.8
+                    let rect = CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)
+                    context.fill(Path(ellipseIn: rect),
+                                 with: .color(node.isCompleted ? spec.laneColor(1) : spec.canvasColor(for: colorScheme)))
+                    context.stroke(Path(ellipseIn: rect), with: .color(spec.laneColor(1)), lineWidth: 1.8)
+                }
+            }
+
+            // 8. 空白轨道拖画新建弧段实时预览
+            if let draw = drawRange, draw.end > draw.start + 8 {
+                let rDraw: CGFloat = arch == .singleWideRing ? 92 : middleRadius
+                let dp = makeArcPath(center: c, radius: rDraw, startM: Double(draw.start), endM: Double(draw.end))
+                context.stroke(dp, with: .color(Palette.brandViolet.opacity(0.68)),
+                               style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                for m in [Double(draw.start), Double(draw.end)] {
+                    let pt = RhythmDialMath.point(minute: m, radius: rDraw, center: c)
+                    let rect = CGRect(x: pt.x - 5.5, y: pt.y - 5.5, width: 11, height: 11)
+                    context.fill(Path(ellipseIn: rect), with: .color(.white))
+                    context.stroke(Path(ellipseIn: rect), with: .color(Palette.brandViolet), lineWidth: 2.4)
                 }
             }
         }
     }
 
-    // MARK: - 紫色清透玻璃指针（精确 10–12pt 纤细玻璃针贯穿三层彩色轨道，支持实时微转与手指旋转）
+    private func makeArcPath(center: CGPoint, radius: CGFloat, startM: Double, endM: Double) -> Path {
+        let s = max(0, min(1440, startM))
+        let e = max(s + 2, min(1440, endM))
+        var path = Path()
+        if e - s >= 1438 {
+            path.addEllipse(in: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
+            return path
+        }
+        let startAngle = Angle.degrees(s / 1440.0 * 360.0 - 90.0)
+        let endAngle = Angle.degrees(e / 1440.0 * 360.0 - 90.0)
+        path.addArc(center: center, radius: radius, startAngle: startAngle, endAngle: endAngle, clockwise: false)
+        return path
+    }
 
-    private func purpleGlassPointer(at minute: Double, isScrubbing: Bool) -> some View {
+    private func makeSectorPath(center: CGPoint, innerR: CGFloat, outerR: CGFloat, startM: Double, endM: Double) -> Path {
+        let startAngle = Angle.degrees(startM / 1440.0 * 360.0 - 90.0)
+        let endAngle = Angle.degrees(endM / 1440.0 * 360.0 - 90.0)
+        var path = Path()
+        path.addArc(center: center, radius: outerR, startAngle: startAngle, endAngle: endAngle, clockwise: false)
+        path.addArc(center: center, radius: innerR, startAngle: endAngle, endAngle: startAngle, clockwise: true)
+        path.closeSubpath()
+        return path
+    }
+
+    // MARK: - 紫色清透玻璃针（显式窄针尺寸，避免 iOS 26 .glassEffect 膨胀 Bug）
+
+    private func purpleGlassPointer(at minute: Double, isScrubbing: Bool, showTipTether: Bool) -> some View {
         let degrees = (minute / 1440.0) * 360.0
-        // 指针从内环内侧起笔，完整贯穿内/中/外三层彩色轨道直至刻度外缘，完全不遮挡圆心读数
-        let innerEdge = innerRadius - 14
-        let outerEdge = outerRadius + 16
-        let bladeLength = outerEdge - innerEdge
-        let bladeWidth: CGFloat = isScrubbing ? 12 : 10
-        let midOffset = -(innerEdge + bladeLength / 2)
+        let bladeW: CGFloat = isScrubbing ? 11.0 : 9.5
+        let bladeH: CGFloat = 72
+        let offsetY: CGFloat = -(124 - bladeH / 2)
 
         return ZStack {
-            // 外层 40pt 隐形手指抓取区，内层严格锁定 10–12pt 清透紫玻璃细针几何，避免系统玻璃最小半径膨胀成圆盘
-            ZStack {
+            if showTipTether {
+                Circle()
+                    .fill(spec.needleBottom.opacity(0.22))
+                    .frame(width: 18, height: 18)
+                    .offset(y: -125)
+                Rectangle()
+                    .fill(spec.needleBottom.opacity(0.75))
+                    .frame(width: 1.8, height: 11)
+                    .offset(y: -133)
+            }
+
+            ZStack(alignment: .top) {
                 Capsule()
                     .fill(
                         LinearGradient(
                             colors: [
-                                Color(hexString: "#B794FF").opacity(isScrubbing ? 0.72 : 0.56),
-                                Palette.brandViolet.opacity(isScrubbing ? 0.66 : 0.48),
-                                Color(hexString: "#6D28D9").opacity(isScrubbing ? 0.74 : 0.58),
+                                spec.needleTop.opacity(0.90),
+                                spec.needleBottom.opacity(0.72),
+                                spec.needleTop.opacity(0.88),
                             ],
-                            startPoint: .top,
-                            endPoint: .bottom
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
                         )
                     )
-                    .overlay {
-                        // 玻璃边缘镜面高光描边
+                    .overlay(
                         Capsule()
-                            .strokeBorder(
-                                LinearGradient(
-                                    colors: [
-                                        .white.opacity(0.92),
-                                        Color(hexString: "#DDD6FE").opacity(0.42),
-                                        .white.opacity(0.68),
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                ),
-                                lineWidth: 1.2
-                            )
-                    }
+                            .strokeBorder(.white.opacity(0.88), lineWidth: 1.15)
+                    )
                     .overlay(alignment: .leading) {
-                        // 玻璃纵脊微光高光丝
                         Capsule()
-                            .fill(
-                                LinearGradient(
-                                    colors: [.white.opacity(0.75), .white.opacity(0.14)],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
-                            .frame(width: 2)
-                            .padding(.vertical, 6)
+                            .fill(.white.opacity(0.62))
+                            .frame(width: 1.8, height: bladeH - 14)
                             .padding(.leading, 2)
                     }
-                    .overlay(alignment: .top) {
-                        // 外端精巧时刻晶珠（准确指向当前刻度）
-                        Circle()
-                            .fill(.white)
-                            .frame(width: isScrubbing ? 8 : 6.5, height: isScrubbing ? 8 : 6.5)
-                            .overlay(Circle().strokeBorder(Palette.brandViolet, lineWidth: 1.8))
-                            .padding(.top, 3)
-                    }
-                    .frame(width: bladeWidth, height: bladeLength)
-                    .shadow(color: Palette.brandViolet.opacity(isScrubbing ? 0.42 : 0.24), radius: isScrubbing ? 8 : 5, y: 2)
-            }
-            .frame(width: 40, height: bladeLength + 12)
-            .contentShape(Rectangle())
-            .onTapGesture {
-                withAnimation(.snappy(duration: 0.24)) {
-                    selectedArcID = nil
-                    scrubbedMinute = scrubbedMinute == nil ? minute : nil
-                }
-            }
-            .highPriorityGesture(
-                DragGesture(minimumDistance: 2, coordinateSpace: .named("CadenoDialSpace"))
-                    .onChanged { value in
-                        activeDrag = .pointer
-                        selectedArcID = nil
-                        let nowMin = RhythmDialMath.minute(for: value.location, center: center)
-                        let quarter = RhythmDialMath.snap(nowMin, step: 15)
-                        if quarter != hapticQuarterTick { hapticQuarterTick = quarter }
-                        scrubbedMinute = nowMin
-                    }
-                    .onEnded { _ in
-                        activeDrag = nil
-                    }
-            )
-            .offset(y: midOffset)
-            .rotationEffect(.degrees(degrees))
-            .animation(activeDrag == nil ? .interactiveSpring(response: 0.36, dampingFraction: 0.84) : nil, value: scrubbedMinute)
-        }
-    }
+                    .shadow(color: spec.needleBottom.opacity(isDarkCanvas ? 0.55 : 0.34), radius: 5, y: 2)
 
-    // MARK: - 选中弧段起止拖拽手柄（44×44 触控热区，支持直接拖拽起止时间）
-
-    private func arcDragHandles(for arc: DialArc) -> some View {
-        let layer = arc.kind.layer
-        let r = radius(for: layer)
-        let startPt = RhythmDialMath.point(minute: arc.startMinute, radius: r, center: center)
-        let endPt = RhythmDialMath.point(minute: arc.endMinute, radius: r, center: center)
-        let midMin = (arc.startMinute + arc.endMinute) / 2.0
-        let midPt = RhythmDialMath.point(minute: midMin, radius: r, center: center)
-
-        return ZStack {
-            // 中段平移手柄（拖着整条日程/班次在 24h 表盘上平滑移动）
-            if arc.durationMinutes >= 45 {
                 Circle()
-                    .fill(layer.color.opacity(0.001))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Circle())
-                    .position(midPt)
-                    .highPriorityGesture(arcHandleDragGesture(arc: arc, mode: .moveBody(initialMinute: midMin)))
+                    .fill(.white)
+                    .overlay(Circle().strokeBorder(spec.needleBottom, lineWidth: 1.6))
+                    .frame(width: isScrubbing ? 7.6 : 6.2, height: isScrubbing ? 7.6 : 6.2)
+                    .padding(.top, 3.2)
             }
-
-            handleDot(color: layer.color)
-                .frame(width: 44, height: 44)
-                .contentShape(Circle())
-                .position(startPt)
-                .highPriorityGesture(arcHandleDragGesture(arc: arc, mode: .startHandle))
-
-            handleDot(color: layer.color)
-                .frame(width: 44, height: 44)
-                .contentShape(Circle())
-                .position(endPt)
-                .highPriorityGesture(arcHandleDragGesture(arc: arc, mode: .endHandle))
+            .frame(width: bladeW, height: bladeH)
+            .offset(y: offsetY)
         }
+        .rotationEffect(.degrees(degrees))
     }
 
-    private func arcHandleDragGesture(arc: DialArc, mode: DialDragMode) -> some Gesture {
-        DragGesture(minimumDistance: 1, coordinateSpace: .named("CadenoDialSpace"))
-            .onChanged { value in
-                let baseArc: DialArc
-                let activeMode: DialDragMode
-                if case let .arc(existing, existingMode) = activeDrag {
-                    baseArc = existing
-                    activeMode = existingMode
+    // MARK: - 针尖外侧液态玻璃快捷新建浮窗
+
+    private func needleTipFloatingPill(minute: Double, hits: [DialArc]) -> some View {
+        let snapped = RhythmDialMath.snap(minute, step: 15)
+        let titleText: String
+        if hits.isEmpty {
+            titleText = "\(EventClock.text(snapped)) 新建"
+        } else if hits.count == 1 {
+            titleText = String(hits[0].title.prefix(6))
+        } else {
+            titleText = "\(hits.count)条重叠"
+        }
+        let approxW: CGFloat = max(96, CGFloat(titleText.count) * 10 + 44)
+        let centerPos = RhythmDialMath.needleTipPillCenter(
+            minute: minute,
+            stageSize: CGSize(width: dialSize, height: dialSize),
+            pillSize: CGSize(width: approxW, height: 32),
+            tipRadius: 124,
+            anchorRadius: 147,
+            verticalSafeInset: 14
+        )
+
+        return HStack(spacing: 5) {
+            Button {
+                if hits.isEmpty {
+                    onCreateEventRange(snapped, min(1439, snapped + 60))
+                    resetToNow()
+                } else if hits.count == 1 {
+                    selectedArcID = hits[0].id
+                    scrubbedMinute = nil
+                    tipPillVisible = false
                 } else {
-                    baseArc = arc
-                    if case .moveBody = mode {
-                        activeMode = .moveBody(initialMinute: RhythmDialMath.minute(for: value.startLocation, center: center))
-                    } else {
-                        activeMode = mode
+                    overlapPopoverMinute = minute
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    if hits.count == 1 {
+                        Circle()
+                            .fill(Color(hexString: hits[0].colorHex))
+                            .frame(width: 6, height: 6)
                     }
-                    activeDrag = .arc(arc: baseArc, mode: activeMode)
-                }
-
-                let nowMin = RhythmDialMath.minute(for: value.location, center: center)
-                let next = RhythmDialMath.adjustedRange(
-                    originalStart: Int(baseArc.startMinute.rounded()),
-                    originalEnd: Int(baseArc.endMinute.rounded()),
-                    mode: activeMode,
-                    pointerMinute: nowMin,
-                    step: 15
-                )
-                let tick = next.start * 1440 + next.end
-                if tick != hapticQuarterTick { hapticQuarterTick = tick }
-                liveDragPreview = (arcID: baseArc.id, start: next.start, end: next.end)
-            }
-            .onEnded { _ in
-                if case let .arc(baseArc, _) = activeDrag,
-                   let preview = liveDragPreview,
-                   preview.arcID == baseArc.id {
-                    commitDrag(arc: baseArc, start: preview.start, end: preview.end)
-                }
-                activeDrag = nil
-                liveDragPreview = nil
-            }
-    }
-
-    private func handleDot(color: Color) -> some View {
-        Circle()
-            .fill(.white)
-            .frame(width: 18, height: 18)
-            .overlay(Circle().strokeBorder(color, lineWidth: 3))
-            .shadow(color: color.opacity(0.36), radius: 5, y: 2)
-            .accessibilityHidden(true)
-    }
-
-    // MARK: - 表盘圆心净空读数
-
-    private func centerReadout(now: Date,
-                               summary: RhythmDialMath.Summary,
-                               selectedArc: DialArc?,
-                               pointerMinutes: Double,
-                               activeUnderPointer: [DialArc]) -> some View {
-        VStack(spacing: 3) {
-            if let arc = selectedArc {
-                Image(systemName: arc.symbol)
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(arc.kind.layer.color)
-                Text(arc.title)
-                    .font(.caption.weight(.bold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Text(arc.timeText)
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                Text(arc.isEditable ? "拖动端点调时" : arc.kind.badge)
-                    .font(.system(size: 9.5, weight: .medium))
-                    .foregroundStyle(arc.kind.layer.color)
-            } else if scrubbedMinute != nil {
-                Text("指针时刻")
-                    .font(.system(size: 9.5, weight: .semibold))
-                    .foregroundStyle(Palette.brandViolet)
-                Text(EventClock.text(RhythmDialMath.snap(pointerMinutes, step: 5)))
-                    .font(.system(size: 27, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(Palette.brandViolet)
-                if let top = activeUnderPointer.last {
-                    Text(top.title)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                    Text(titleText)
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(isDarkCanvas ? Color.white : Color(hexString: "#2B1866"))
                         .lineLimit(1)
-                } else {
-                    Text("空闲 · 可新建")
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(Palette.brandGreen)
+                    if hits.count > 1 {
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 8.5, weight: .bold))
+                            .foregroundStyle(Palette.brandViolet)
+                    }
                 }
-            } else {
-                Text(clockText(from: now))
-                    .font(.system(size: 29, weight: .bold, design: .rounded))
+                .padding(.leading, 9)
+                .padding(.vertical, 6)
+                .contentShape(Rectangle().inset(by: -6))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(hits.isEmpty ? "在 \(EventClock.text(snapped)) 新建日程" : titleText)
+
+            Button {
+                onCreateEventRange(snapped, min(1439, snapped + 60))
+                resetToNow()
+            } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 11, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .frame(width: 24, height: 24)
+                    .background(spec.needleBottom, in: Circle())
+                    .contentShape(Rectangle().inset(by: -10))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("在 \(EventClock.text(snapped)) 快速新建")
+        }
+        .padding(.trailing, 4)
+        .padding(.vertical, 3)
+        .background {
+            Capsule()
+                .fill(isDarkCanvas ? AnyShapeStyle(Color(hexString: "#26213B").opacity(0.92)) : AnyShapeStyle(.ultraThinMaterial))
+                .overlay(
+                    Capsule().fill(
+                        isDarkCanvas ? Color.clear : Color.white.opacity(0.68)
+                    )
+                )
+                .overlay(
+                    Capsule().strokeBorder(spec.needleBottom.opacity(0.40), lineWidth: 1)
+                )
+                .shadow(color: spec.needleBottom.opacity(0.24), radius: 10, y: 4)
+        }
+        .position(centerPos)
+    }
+
+    // MARK: - 圆心 3 态读数
+
+    @ViewBuilder
+    private func centerReadout(summary: RhythmDialMath.Summary,
+                               liveMinutes: Double,
+                               selectedArc: DialArc?,
+                               hitsUnderPointer: [DialArc]) -> some View {
+        VStack(spacing: 3) {
+            if let draw = liveDrawRange {
+                Text("松手新建弧段")
+                    .font(.system(size: 8.8, weight: .bold))
+                    .foregroundStyle(Palette.brandViolet)
+                Text("\(EventClock.text(draw.start))–\(EventClock.text(draw.end))")
+                    .font(.system(size: 16, weight: .heavy, design: .rounded))
                     .monospacedDigit()
-                Text(String(format: "自由 %.1fh", summary.freeHours))
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Palette.brandGreen)
-                Text(summary.arcs.isEmpty ? "点圆环安排今日" : "共 \(summary.arcs.count) 段节律")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.tertiary)
+                Text("\(max(15, draw.end - draw.start)) 分钟")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            } else if let sel = selectedArc {
+                Text(sel.isEditable ? "拖白点调时" : sel.kind.badge)
+                    .font(.system(size: 8.8, weight: .bold))
+                    .foregroundStyle(Color(hexString: sel.colorHex))
+                Text("\(RhythmDialMath.formatMinute(sel.startMinute))–\(RhythmDialMath.formatMinute(sel.endMinute))")
+                    .font(.system(size: 15.5, weight: .heavy, design: .rounded))
+                    .monospacedDigit()
+                Text(sel.title)
+                    .font(.system(size: 9.5, weight: .bold))
+                    .foregroundStyle(Color(hexString: sel.colorHex))
+                    .lineLimit(1)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(Color(hexString: sel.colorHex).opacity(0.14), in: Capsule())
+                Text("点空白归位")
+                    .font(.system(size: 8.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+            } else if let sm = scrubbedMinute {
+                Text("紫针巡航 · 点空白归位")
+                    .font(.system(size: 8.2, weight: .bold))
+                    .foregroundStyle(spec.needleBottom)
+                    .lineLimit(1)
+                Text(RhythmDialMath.formatMinute(sm))
+                    .font(.system(size: 28, weight: .heavy, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(spec.needleBottom)
+                let badge = hitsUnderPointer.isEmpty
+                    ? "此刻空闲 · 可新建"
+                    : (hitsUnderPointer.count == 1 ? hitsUnderPointer[0].title : "\(hitsUnderPointer.count) 条并发重叠")
+                Text(badge)
+                    .font(.system(size: 9.2, weight: .bold))
+                    .foregroundStyle(spec.needleBottom)
+                    .lineLimit(1)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(spec.needleBottom.opacity(0.14), in: Capsule())
+            } else {
+                idleCenterReadout(summary: summary, liveMinutes: liveMinutes)
             }
         }
         .multilineTextAlignment(.center)
-        .animation(.snappy(duration: 0.2), value: selectedArcID)
-        .animation(.snappy(duration: 0.2), value: scrubbedMinute != nil)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint("轻点切换圆心读数模式，巡航时轻点归位")
     }
-
-    // MARK: - 表盘下方动态控制条（选中编辑 / 指针此刻新建 / 三层图例）
 
     @ViewBuilder
-    private func dynamicInspectorStrip(selectedArc: DialArc?,
-                                       pointerMinutes: Double,
-                                       activeUnderPointer: [DialArc]) -> some View {
-        if let arc = selectedArc {
-            selectedArcActionBar(arc)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-        } else if let scrubbed = scrubbedMinute {
-            scrubbedPointerActionBar(minute: scrubbed, activeArcs: activeUnderPointer)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-        } else {
-            layerLegendBar
-                .transition(.opacity)
+    private func idleCenterReadout(summary: RhythmDialMath.Summary, liveMinutes: Double) -> some View {
+        let pool = summary.foregroundArcs.filter { !$0.isCompleted }
+        let current = pool.first { liveMinutes >= $0.startMinute && liveMinutes < $0.endMinute }
+        let next = pool.filter { $0.startMinute > liveMinutes }.sorted { $0.startMinute < $1.startMinute }.first
+
+        switch preferences.dialCenterMode {
+        case .minimalClock:
+            Text(RhythmDialMath.formatMinute(liveMinutes))
+                .font(.system(size: 32, weight: .heavy, design: .rounded))
+                .monospacedDigit()
+            Text("点圆心切模式")
+                .font(.system(size: 9, weight: .medium))
+                .foregroundStyle(.secondary)
+
+        case .remaining:
+            let target: Double = if let current {
+                current.endMinute
+            } else if liveMinutes < summary.shiftEndMinute && document.enabledModules.shifts {
+                summary.shiftEndMinute
+            } else if let next {
+                next.startMinute
+            } else {
+                1440
+            }
+            let rem = max(0, Int((target - liveMinutes).rounded()))
+            let rh = rem / 60, rm = rem % 60
+            let title: String = if let current {
+                "正在 · \(current.title)"
+            } else if liveMinutes < summary.shiftEndMinute && document.enabledModules.shifts {
+                "距下班还剩"
+            } else if let next {
+                "距 \(next.title)"
+            } else {
+                "今日已完结"
+            }
+            Text(title)
+                .font(.system(size: 8.8, weight: .bold))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Text(rh > 0 ? "\(rh)h\(String(format: "%02d", rm))m" : "\(rm)m")
+                .font(.system(size: 25, weight: .heavy, design: .rounded))
+                .monospacedDigit()
+            Text("此刻 \(RhythmDialMath.formatMinute(liveMinutes))")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(.secondary)
+
+        case .smartNext:
+            Text(RhythmDialMath.formatMinute(liveMinutes))
+                .font(.system(size: 29, weight: .heavy, design: .rounded))
+                .monospacedDigit()
+            let pillText: String = {
+                if let current { return "进行中 · \(current.title)" }
+                if let next {
+                    let diff = max(1, Int((next.startMinute - liveMinutes).rounded()))
+                    let dt = diff >= 60 ? "\(diff / 60)h\(diff % 60 > 0 ? "\(diff % 60)m" : "")" : "\(diff)m"
+                    return "\(dt)后 · \(next.title)"
+                }
+                return String(format: "自由 %.1fh", summary.freeHours)
+            }()
+            Text(pillText)
+                .font(.system(size: 9.2, weight: .bold))
+                .foregroundStyle(spec.laneColor(1))
+                .lineLimit(1)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(spec.laneColor(1).opacity(0.15), in: Capsule())
+            Text(String(format: "%d 段安排 · 自由 %.1fh", summary.foregroundArcs.count, summary.freeHours))
+                .font(.system(size: 9.0, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
         }
     }
 
-    private func selectedArcActionBar(_ arc: DialArc) -> some View {
-        let layerColor = arc.kind.layer.color
-        return VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                Circle()
-                    .fill(layerColor)
-                    .frame(width: 10, height: 10)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(arc.title)
-                        .font(.subheadline.weight(.bold))
-                        .lineLimit(1)
-                    Text("\(arc.kind.badge) · \(arc.timeText)（\(HoursFormatter.compact(arc.durationMinutes / 60))h）")
-                        .font(.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 4)
-                Button {
-                    withAnimation(.snappy(duration: 0.22)) { selectedArcID = nil }
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 36, height: 36)
-                        .contentShape(Rectangle().inset(by: -4))
-                }
-                .buttonStyle(PressableIcon())
-                .accessibilityLabel("关闭当前弧段详情")
+    // MARK: - 四角液态玻璃微组件（+ Tier 1 原地气泡）
+
+    private var upcomingReminders: [(countdown: Countdown, days: Int, color: String)] {
+        CountdownMath.sorted(document.countdowns, today: dateKey)
+            .compactMap { cd, status -> (Countdown, Int, String)? in
+                guard cd.kind == .countdown else { return nil }
+                let days = status.isToday ? 0 : (status.caption == "已过" ? -1 : status.days)
+                guard days >= 0 else { return nil }
+                return (cd, days, cd.color)
             }
-
-            HStack(spacing: 8) {
-                if arc.isEditable {
-                    Button {
-                        nudgeArc(arc, deltaMinutes: -15)
-                    } label: {
-                        Label("提前15分", systemImage: "minus")
-                            .font(.caption.weight(.semibold))
-                            .frame(maxWidth: .infinity, minHeight: 40)
-                            .glassPill(interactive: true)
-                            .contentShape(Rectangle().inset(by: -4))
-                    }
-                    .buttonStyle(PressableIcon())
-
-                    Button {
-                        nudgeArc(arc, deltaMinutes: 15)
-                    } label: {
-                        Label("推迟15分", systemImage: "plus")
-                            .font(.caption.weight(.semibold))
-                            .frame(maxWidth: .infinity, minHeight: 40)
-                            .glassPill(interactive: true)
-                            .contentShape(Rectangle().inset(by: -4))
-                    }
-                    .buttonStyle(PressableIcon())
-                }
-
-                switch arc.target {
-                case let .event(eventId, occDate, _, isCompleted):
-                    Button {
-                        onToggleEventCompletion(eventId, occDate)
-                    } label: {
-                        Label(isCompleted ? "未完成" : "完成", systemImage: isCompleted ? "arrow.uturn.backward" : "checkmark")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Palette.brandGreen)
-                            .padding(.horizontal, 12)
-                            .frame(minHeight: 36)
-                            .glassPill(tint: Palette.brandGreen, interactive: true)
-                    }
-                    .buttonStyle(PressableIcon())
-
-                    Button {
-                        onEditEventId(eventId, occDate)
-                    } label: {
-                        Text("编辑")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 36)
-                            .background(layerColor, in: Capsule())
-                    }
-                    .buttonStyle(PressableIcon())
-
-                case .shift:
-                    Button(action: onOpenShiftEditor) {
-                        Text("改班次")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 36)
-                            .background(layerColor, in: Capsule())
-                    }
-                    .buttonStyle(PressableIcon())
-
-                case .timerLog, .activeTimer:
-                    Button(action: onOpenTimer) {
-                        Text("计时面板")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 36)
-                            .background(layerColor, in: Capsule())
-                    }
-                    .buttonStyle(PressableIcon())
-
-                case .course:
-                    Button(action: onAdjustTimeline) {
-                        Text("查看时间轴")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 36)
-                            .background(layerColor, in: Capsule())
-                    }
-                    .buttonStyle(PressableIcon())
-                }
-            }
-        }
-        .padding(12)
-        .background(Palette.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .sorted { $0.1 < $1.1 }
     }
 
-    private func scrubbedPointerActionBar(minute: Double, activeArcs: [DialArc]) -> some View {
-        let snapped = RhythmDialMath.snap(minute, step: 15)
-        let timeLabel = EventClock.text(snapped)
-        return GlassGroup(spacing: 8) {
-            HStack(spacing: 8) {
-                Button {
-                    scrubbedMinute = nil
-                    onCreateEventAt(snapped)
-                } label: {
-                    Label("在 \(timeLabel) 新建日程", systemImage: "plus.circle.fill")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 38)
-                        .background(Palette.brandCoral, in: Capsule())
-                }
-                .buttonStyle(PressableIcon())
+    private var nearestUpcomingReminder: (countdown: Countdown, days: Int, color: String)? {
+        upcomingReminders.first
+    }
 
-                if let first = activeArcs.last {
-                    Button {
-                        withAnimation(.snappy(duration: 0.22)) {
-                            selectedArcID = first.id
-                            scrubbedMinute = nil
-                        }
-                    } label: {
-                        Text("查看「\(first.title)」")
-                            .font(.caption.weight(.semibold))
-                            .lineLimit(1)
+    private func topCornersRow(summary: RhythmDialMath.Summary) -> some View {
+        HStack {
+            // TL: 临近提醒雷达
+            Button {
+                showReminderPopover = true
+            } label: {
+                HStack(spacing: 7) {
+                    let nearest = nearestUpcomingReminder
+                    let tint = Color(hexString: nearest?.color ?? "#8B5CF6")
+                    Image(systemName: "bell.badge.fill")
+                        .font(.system(size: 11.5, weight: .bold))
+                        .foregroundStyle(tint)
+                        .frame(width: 24, height: 24)
+                        .background(tint.opacity(0.16), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(nearest.map { $0.days == 0 ? "今天提醒" : "\($0.days)天后提醒" } ?? "提醒雷达")
+                            .font(.system(size: 9.2, weight: .bold))
+                            .foregroundStyle(nearest != nil ? tint : .secondary)
+                        Text(nearest?.countdown.title ?? "+ 记提醒")
+                            .font(.system(size: 11, weight: .bold))
                             .foregroundStyle(.primary)
-                            .padding(.horizontal, 11)
-                            .frame(minHeight: 38)
-                            .glassPill(interactive: true)
+                            .lineLimit(1)
                     }
-                    .buttonStyle(PressableIcon())
                 }
+                .cornerComplicationStyle(preferences.dialCornerStyle, material: preferences.cardMaterialStyle, isDark: isDarkCanvas)
+                .frame(maxWidth: 146, alignment: .leading)
+                .contentShape(Rectangle().inset(by: -4))
+            }
+            .buttonStyle(PressableIcon())
+            .accessibilityLabel("临近提醒雷达")
+            .popover(isPresented: $showReminderPopover, arrowEdge: .top) {
+                reminderRadarPopover
+                    .presentationCompactAdaptation(.popover)
+            }
 
-                Spacer(minLength: 0)
+            Spacer(minLength: 8)
 
+            // TR: 今日习惯微环
+            if document.enabledModules.trackers {
                 Button {
-                    withAnimation(.spring(response: 0.38, dampingFraction: 0.8)) {
-                        scrubbedMinute = nil
-                    }
+                    showHabitPopover = true
                 } label: {
-                    Text("回此刻")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Palette.brandViolet)
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 38)
-                        .glassPill(tint: Palette.brandViolet, interactive: true)
+                    HStack(spacing: 7) {
+                        VStack(alignment: .trailing, spacing: 1) {
+                            Text("今日习惯")
+                                .font(.system(size: 9.2, weight: .bold))
+                                .foregroundStyle(.secondary)
+                            Text("\(summary.completedHabits)/\(max(1, summary.totalHabits)) 已成")
+                                .font(.system(size: 11, weight: .bold))
+                                .monospacedDigit()
+                                .foregroundStyle(.primary)
+                        }
+                        let ratio = summary.totalHabits > 0 ? Double(summary.completedHabits) / Double(summary.totalHabits) : 0
+                        ZStack {
+                            Circle()
+                                .stroke(spec.laneColor(1).opacity(0.22), lineWidth: 3)
+                            Circle()
+                                .trim(from: 0, to: ratio)
+                                .stroke(spec.laneColor(1), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                                .rotationEffect(.degrees(-90))
+                        }
+                        .frame(width: 22, height: 22)
+                    }
+                    .cornerComplicationStyle(preferences.dialCornerStyle, material: preferences.cardMaterialStyle, isDark: isDarkCanvas)
+                    .contentShape(Rectangle().inset(by: -4))
                 }
                 .buttonStyle(PressableIcon())
+                .accessibilityLabel("今日习惯进度 \(summary.completedHabits) 之 \(summary.totalHabits)")
+                .popover(isPresented: $showHabitPopover, arrowEdge: .top) {
+                    habitQuickPopover
+                        .presentationCompactAdaptation(.popover)
+                }
             }
         }
     }
 
-    private var layerLegendBar: some View {
-        GlassGroup(spacing: 8) {
-            HStack(spacing: 8) {
-                ForEach(DialLayer.allCases) { layer in
-                    let active = focusedLayer == layer
+    private func bottomCornersRow(summary: RhythmDialMath.Summary) -> some View {
+        let latestMood = document.moodMoments.first { $0.dateKey == dateKey } ?? document.moodMoments.first
+        return HStack {
+            // BL: 心情琉璃球
+            if document.enabledModules.moodJar {
+                Button {
+                    showMoodPopover = true
+                } label: {
+                    HStack(spacing: 7) {
+                        MoodSmileyOrb(mood: latestMood?.mood ?? .calm, size: 25)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("心情琉璃")
+                                .font(.system(size: 9.2, weight: .bold))
+                                .foregroundStyle(.secondary)
+                            Text(latestMood?.mood.shortLabel ?? "记此刻")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(.primary)
+                        }
+                    }
+                    .cornerComplicationStyle(preferences.dialCornerStyle, material: preferences.cardMaterialStyle, isDark: isDarkCanvas)
+                    .contentShape(Rectangle().inset(by: -4))
+                }
+                .buttonStyle(PressableIcon())
+                .accessibilityLabel("快捷记录今日心情")
+                .popover(isPresented: $showMoodPopover, arrowEdge: .bottom) {
+                    moodQuickPopover
+                        .presentationCompactAdaptation(.popover)
+                }
+            }
+
+            Spacer(minLength: 8)
+
+            // BR: 自适应（5×8 轻记加班 / 倒班切今日班次 + 加班）
+            Button {
+                showWorkPopover = true
+            } label: {
+                HStack(spacing: 7) {
+                    if document.enabledModules.shifts,
+                       let rec = document.record(on: dateKey), rec.planned,
+                       let shift = document.shift(rec.shiftId) {
+                        let range = shift.isRest ? "今日休息" : "\(shift.name) \(rec.times(for: shift).start.prefix(2))–\(rec.times(for: shift).end.prefix(2))"
+                        VStack(alignment: .trailing, spacing: 1) {
+                            Text(summary.overtimeHours > 0 ? String(format: "加班+%.1fh", summary.overtimeHours) : "今日班次")
+                                .font(.system(size: 9.2, weight: .bold))
+                                .foregroundStyle(summary.overtimeHours > 0 ? Color(hexString: "#D97706") : spec.laneColor(0))
+                            Text(range)
+                                .font(.system(size: 11, weight: .bold))
+                                .monospacedDigit()
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                        }
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(spec.laneColor(0))
+                            .frame(width: 24, height: 24)
+                            .background(spec.laneColor(0).opacity(0.16), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    } else {
+                        let isPay = document.work.compensation == .salary
+                        let unit = isPay
+                            ? "加班费 ¥\(Int((monthOvertimeHours * preferences.overtimeHourlyRate).rounded()))"
+                            : String(format: "可调休 %.1fh", monthOvertimeHours)
+                        VStack(alignment: .trailing, spacing: 1) {
+                            Text(summary.overtimeHours > 0 ? String(format: "今日+%.1fh", summary.overtimeHours) : "轻记加班")
+                                .font(.system(size: 9.2, weight: .bold))
+                                .foregroundStyle(Color(hexString: "#D97706"))
+                            Text(monthOvertimeHours > 0 ? unit : "换调休 / 加班费")
+                                .font(.system(size: 11, weight: .bold))
+                                .monospacedDigit()
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                        }
+                        Image(systemName: "bolt.fill")
+                            .font(.system(size: 11.5, weight: .bold))
+                            .foregroundStyle(Color(hexString: "#D97706"))
+                            .frame(width: 24, height: 24)
+                            .background(Color(hexString: "#FFB020").opacity(0.18), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                }
+                .cornerComplicationStyle(preferences.dialCornerStyle, material: preferences.cardMaterialStyle, isDark: isDarkCanvas)
+                .contentShape(Rectangle().inset(by: -4))
+            }
+            .buttonStyle(PressableIcon())
+            .accessibilityLabel(document.enabledModules.shifts ? "调整今日班次或记加班" : "轻记加班与换算")
+            .popover(isPresented: $showWorkPopover, arrowEdge: .bottom) {
+                workQuickPopover(summary: summary)
+                    .presentationCompactAdaptation(.popover)
+            }
+        }
+    }
+
+    // MARK: - 底部图例 / 选中微调条
+
+    @ViewBuilder
+    private func bottomInspectorBar(selectedArc: DialArc?, hitsUnderPointer: [DialArc]) -> some View {
+        if let sel = selectedArc {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Circle().fill(Color(hexString: sel.colorHex)).frame(width: 8, height: 8)
+                    Text(sel.title).font(.caption.weight(.bold)).lineLimit(1)
+                    Spacer()
+                    Text("\(RhythmDialMath.formatMinute(sel.startMinute))–\(RhythmDialMath.formatMinute(sel.endMinute))")
+                        .font(.caption2.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                HStack(spacing: 6) {
+                    if sel.isEditable {
+                        inspectorChip("-30分") { nudgeArc(sel, by: -30) }
+                        inspectorChip("+30分") { nudgeArc(sel, by: 30) }
+                    }
+                    if case let .event(id, occDate, _, done) = sel.target {
+                        inspectorChip(done ? "取消完成" : "完成", tint: Palette.brandGreen) {
+                            onToggleEventCompletion(id, occDate)
+                        }
+                        inspectorChip("编辑", tint: Palette.brandBlue) {
+                            onEditEventId(id, occDate)
+                            selectedArcID = nil
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    inspectorChip("归位", tint: spec.needleBottom, filled: true) {
+                        resetToNow()
+                    }
+                }
+            }
+            .cadenoGlassCard(cornerRadius: 16, padding: 10)
+        } else if let sm = scrubbedMinute {
+            let snapped = RhythmDialMath.snap(sm, step: 15)
+            let showInlineButtons = !(tipPillVisible && preferences.needleTipPillMode != .off)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text(showInlineButtons
+                         ? "紫针停在 \(RhythmDialMath.formatMinute(sm))"
+                         : "已停在 \(RhythmDialMath.formatMinute(sm)) · 点针尖浮窗快操作")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(spec.needleBottom)
+                    Spacer()
+                    inspectorChip("回此刻", tint: spec.needleBottom, filled: true) {
+                        resetToNow()
+                    }
+                }
+                if showInlineButtons {
+                    HStack(spacing: 6) {
+                        inspectorChip("＋ \(EventClock.text(snapped)) 新建", tint: Palette.brandCoral) {
+                            onCreateEventRange(snapped, min(1439, snapped + 60))
+                            resetToNow()
+                        }
+                        if hitsUnderPointer.count == 1 {
+                            inspectorChip("编辑「\(hitsUnderPointer[0].title.prefix(5))」") {
+                                selectedArcID = hitsUnderPointer[0].id
+                                scrubbedMinute = nil
+                            }
+                        } else if hitsUnderPointer.count > 1 {
+                            inspectorChip("查看 \(hitsUnderPointer.count) 条重叠") {
+                                overlapPopoverMinute = sm
+                            }
+                        }
+                    }
+                }
+            }
+            .cadenoGlassCard(cornerRadius: 16, padding: 10)
+        } else {
+            let pills: [(String, Color, Int)] = switch arch {
+            case .smartThreeLane:
+                [("泳道 1", spec.laneColor(0), 0),
+                 ("泳道 2（防重叠）", spec.laneColor(1), 1),
+                 ("泳道 3", spec.laneColor(2), 2)]
+            case .dualAndHabitStar:
+                [("主日程环", spec.laneColor(0), 0),
+                 ("重叠副环", spec.laneColor(2), 1),
+                 ("习惯星轨", spec.laneColor(1), 2)]
+            case .singleWideRing:
+                [("宽主环（\(preferences.schemeCOverlapMode.shortLabel)）", spec.laneColor(0), 0),
+                 ("外圈习惯进度", spec.laneColor(1), 1)]
+            }
+            HStack(spacing: 6) {
+                ForEach(pills, id: \.2) { label, col, idx in
+                    let active = focusedLaneIndex == idx
                     Button {
-                        withAnimation(.snappy(duration: 0.22)) {
-                            focusedLayer = active ? nil : layer
+                        withAnimation(.snappy(duration: 0.2)) {
+                            focusedLaneIndex = active ? nil : idx
                         }
                     } label: {
-                        HStack(spacing: 5) {
+                        HStack(spacing: 4) {
                             Circle()
-                                .fill(layer.color)
-                                .frame(width: 8, height: 8)
-                            Text(layer.label)
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(active ? .white : .primary)
+                                .fill(active ? .white : col)
+                                .frame(width: 6, height: 6)
+                            Text(label)
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .lineLimit(1)
                         }
-                        .padding(.horizontal, 11)
-                        .frame(minHeight: 34)
-                        .background(active ? AnyShapeStyle(layer.color) : AnyShapeStyle(Palette.card), in: Capsule())
-                        .contentShape(Rectangle().inset(by: -5))
+                        .foregroundStyle(active ? .white : .secondary)
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 30)
+                        .background(
+                            active ? AnyShapeStyle(col) : AnyShapeStyle(Palette.card.opacity(isDarkCanvas ? 0.65 : 0.85)),
+                            in: Capsule()
+                        )
+                        .contentShape(Rectangle().inset(by: -7))
                     }
-                    .buttonStyle(PressableIcon())
-                    .accessibilityLabel("\(layer.label)轨道")
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("筛选\(label)")
                     .accessibilityAddTraits(active ? .isSelected : [])
                 }
-
-                Spacer(minLength: 0)
-
-                Button(action: onAdjustTimeline) {
-                    Image(systemName: "slider.horizontal.3")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Palette.brandViolet)
-                        .frame(width: 34, height: 34)
-                        .glassCircle(tint: Palette.brandViolet, interactive: true)
-                        .contentShape(Rectangle().inset(by: -5))
-                }
-                .buttonStyle(PressableIcon())
-                .accessibilityLabel("打开全天时间轴调时")
             }
         }
     }
 
-    // MARK: - 表盘点按交互（选中弧段 / 点空白处移动紫色玻璃针）
+    private func inspectorChip(_ title: String, tint: Color? = nil, filled: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(filled ? .white : (tint ?? .primary))
+                .padding(.horizontal, 10)
+                .frame(minHeight: 30)
+                .background(
+                    filled ? (tint ?? Palette.brandViolet) : (tint?.opacity(0.14) ?? Palette.inset),
+                    in: Capsule()
+                )
+                .contentShape(Rectangle().inset(by: -7))
+        }
+        .buttonStyle(.plain)
+    }
 
-    private func handleTap(at point: CGPoint, in arcs: [DialArc]) {
-        let dist = hypot(point.x - center.x, point.y - center.y)
-        // 点圆心：清除选中与指针偏移，平滑回到此刻
-        if dist < 50 {
-            withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) {
-                selectedArcID = nil
-                scrubbedMinute = nil
-                focusedLayer = nil
+    // MARK: - Tier 1 原地气泡内容
+
+    private var moodQuickPopover: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("原地投一颗心情琉璃球").font(.subheadline.weight(.bold))
+                Spacer()
+                Button("写随手记") {
+                    showMoodPopover = false
+                    onOpenFullMoodSheet()
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Palette.brandViolet)
+            }
+            HStack(spacing: 8) {
+                ForEach(MoodLevel.allCases) { level in
+                    Button {
+                        onDropMood(level)
+                        showMoodPopover = false
+                    } label: {
+                        VStack(spacing: 5) {
+                            MoodSmileyOrb(mood: level, size: 40, showShadow: true)
+                            Text(level.shortLabel)
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.primary)
+                        }
+                        .frame(width: 48, height: 62)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableIcon())
+                    .accessibilityLabel("投入\(level.label)心情球")
+                }
+            }
+        }
+        .padding(14)
+        .frame(width: 300)
+    }
+
+    private var habitQuickPopover: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("今日习惯快捷打卡").font(.subheadline.weight(.bold))
+                Spacer()
+                Text("点一下同步入罐").font(.caption2).foregroundStyle(.secondary)
+            }
+            if document.activeTrackers.isEmpty {
+                Text("还没有启用的习惯追踪器，前往「积攒」添加。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(document.activeTrackers.prefix(6)) { tracker in
+                    let done = TrackerEngine.isCompleted(for: tracker, on: dateKey, in: document.trackerLogs)
+                    let total = TrackerEngine.dayTotal(for: tracker, on: dateKey, in: document.trackerLogs)
+                    HStack(spacing: 9) {
+                        TrackerOrbView(colorHex: tracker.colorHex, symbol: tracker.iconName, size: 30)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(tracker.name).font(.caption.weight(.bold))
+                            Text(total > 0 ? TrackerEngine.formattedValue(total, for: tracker) : tracker.mode.label)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button {
+                            onQuickLogTracker(tracker)
+                        } label: {
+                            let step = Int((tracker.stepValue ?? 1).rounded())
+                            let lbl = done ? "✓ 已达标" : (tracker.mode == .metric ? "+\(step)\(tracker.unit ?? "")" : "+1")
+                            Text(lbl)
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(done ? Palette.brandGreen : .white)
+                                .padding(.horizontal, 10)
+                                .frame(minHeight: 32)
+                                .background(done ? Palette.brandGreen.opacity(0.16) : Palette.brandViolet, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(7)
+                    .background(Palette.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+            }
+        }
+        .padding(14)
+        .frame(width: 292)
+    }
+
+    private var reminderRadarPopover: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("临近提醒雷达").font(.subheadline.weight(.bold))
+                Spacer()
+                Text("联动日历").font(.caption2).foregroundStyle(.secondary)
+            }
+            if upcomingReminders.isEmpty {
+                Text("暂无临近提醒，下面可直接快记一条。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(upcomingReminders.prefix(4), id: \.countdown.id) { item in
+                    Button {
+                        showReminderPopover = false
+                        onOpenCountdown(item.countdown)
+                    } label: {
+                        HStack(spacing: 8) {
+                            Circle().fill(Color(hexString: item.color)).frame(width: 7, height: 7)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(item.countdown.title)
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+                                Text(item.countdown.date)
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text(item.days == 0 ? "今天" : "\(item.days)天后")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(Color(hexString: item.color))
+                        }
+                        .padding(7)
+                        .background(Palette.card, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            Divider()
+
+            HStack(spacing: 6) {
+                TextField("如：换隐形眼镜 / 体检", text: $quickReminderTitle)
+                    .font(.caption)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 7)
+                    .background(Palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Picker("天数", selection: $quickReminderDays) {
+                    Text("1天后").tag(1)
+                    Text("2天后").tag(2)
+                    Text("3天后").tag(3)
+                    Text("7天后").tag(7)
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                Button("添加") {
+                    let t = quickReminderTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !t.isEmpty else { return }
+                    onAddQuickReminder(t, quickReminderDays)
+                    quickReminderTitle = ""
+                }
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 11)
+                .frame(height: 32)
+                .background(Palette.brandViolet, in: Capsule())
+                .disabled(quickReminderTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(14)
+        .frame(width: 306)
+    }
+
+    private func workQuickPopover(summary: RhythmDialMath.Summary) -> some View {
+        let isPay = document.work.compensation == .salary
+        return VStack(alignment: .leading, spacing: 10) {
+            if document.enabledModules.shifts {
+                HStack {
+                    Text("快速调整今日班次").font(.subheadline.weight(.bold))
+                    Spacer()
+                    Button("详细编辑") {
+                        showWorkPopover = false
+                        onOpenShiftEditor()
+                    }
+                    .font(.caption.weight(.semibold))
+                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 7) {
+                        ForEach(document.orderedShifts.prefix(6)) { shift in
+                            Button {
+                                onAssignTodayShift(shift.id)
+                                showWorkPopover = false
+                            } label: {
+                                Text(shift.name)
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(shift.tint)
+                                    .padding(.horizontal, 11)
+                                    .frame(minHeight: 34)
+                                    .background(shift.tint.opacity(0.16), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                Divider()
+            }
+
+            HStack {
+                Text("轻记加班").font(.subheadline.weight(.bold))
+                Spacer()
+                Text(String(format: "今日 +%.1fh · 本月 %.1fh", summary.overtimeHours, monthOvertimeHours))
+                    .font(.caption2.weight(.bold).monospacedDigit())
+                    .foregroundStyle(Color(hexString: "#D97706"))
+            }
+            Text("常规工作不霸占主环，加班段点亮为外缘琥珀延伸弧：")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 6) {
+                ForEach([0.5, 1.0, 2.0], id: \.self) { step in
+                    Button {
+                        onAddOvertime(step)
+                    } label: {
+                        Text(step == 0.5 ? "+0.5h" : "+\(Int(step))h")
+                            .font(.caption.weight(.bold))
+                            .frame(maxWidth: .infinity, minHeight: 34)
+                            .background(Palette.card, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+                Button {
+                    onClearOvertime()
+                } label: {
+                    Text("清零")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.red)
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 34)
+                        .background(Color.red.opacity(0.12), in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+
+            HStack(spacing: 6) {
+                Button {
+                    onSetCompensation(.timeOff)
+                } label: {
+                    Text(String(format: "换调休 (%.1fh)", monthOvertimeHours))
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(!isPay ? .white : .primary)
+                        .frame(maxWidth: .infinity, minHeight: 34)
+                        .background(!isPay ? Palette.brandViolet : Palette.card, in: Capsule())
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    onSetCompensation(.salary)
+                } label: {
+                    Text("算加班费 (¥\(Int((monthOvertimeHours * preferences.overtimeHourlyRate).rounded())))")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(isPay ? .white : .primary)
+                        .frame(maxWidth: .infinity, minHeight: 34)
+                        .background(isPay ? Palette.brandViolet : Palette.card, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(14)
+        .frame(width: 300)
+    }
+
+    private func overlapListPopover(minute: Double, arcs: [DialArc]) -> some View {
+        let hits = arcs.filter { minute >= $0.startMinute - 5 && minute <= $0.endMinute + 5 }
+            .sorted { $0.startMinute < $1.startMinute }
+        let snapped = RhythmDialMath.snap(minute, step: 15)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("\(RhythmDialMath.formatMinute(minute)) 并发（\(hits.count) 条）")
+                    .font(.subheadline.weight(.bold))
+                Spacer()
+                Button("＋ 叠加新建") {
+                    overlapPopoverMinute = nil
+                    onCreateEventRange(snapped, min(1439, snapped + 60))
+                    resetToNow()
+                }
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 9)
+                .frame(height: 28)
+                .background(Palette.brandViolet, in: Capsule())
+            }
+            ForEach(hits) { arc in
+                Button {
+                    overlapPopoverMinute = nil
+                    selectedArcID = arc.id
+                    scrubbedMinute = nil
+                    tipPillVisible = false
+                } label: {
+                    HStack(spacing: 8) {
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(Color(hexString: arc.colorHex))
+                            .frame(width: 4, height: 26)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(arc.title).font(.caption.weight(.bold)).foregroundStyle(.primary)
+                            Text("\(RhythmDialMath.formatMinute(arc.startMinute))–\(RhythmDialMath.formatMinute(arc.endMinute))")
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
+                    }
+                    .padding(7)
+                    .background(Palette.card, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(14)
+        .frame(width: 276)
+    }
+
+    // MARK: - 拖拽 & 轻点手势（拖紫针停驻出浮窗 / 点空白归位 / 空白轨道拖画新建 / 拖端点调时）
+
+    private func handleDragChanged(value: DragGesture.Value,
+                                   layout: DialLayoutResult,
+                                   pointerMinutes: Double) {
+        let loc = value.location
+        let moved = hypot(value.translation.width, value.translation.height) > 6
+
+        if activeDrag == nil {
+            let startPt = value.startLocation
+            let dist = hypot(startPt.x - center.x, startPt.y - center.y)
+
+            // 1. 优先命中已选中弧段的起止手柄
+            if let selID = selectedArcID,
+               let selItem = layout.rendered.first(where: { $0.arc.id == selID && $0.arc.isEditable }) {
+                let pStart = RhythmDialMath.point(minute: selItem.arc.startMinute, radius: selItem.radius, center: center)
+                let pEnd = RhythmDialMath.point(minute: selItem.arc.endMinute, radius: selItem.radius, center: center)
+                if hypot(startPt.x - pStart.x, startPt.y - pStart.y) < 22 {
+                    activeDrag = .arc(arc: selItem.arc, mode: .startHandle)
+                    return
+                }
+                if hypot(startPt.x - pEnd.x, startPt.y - pEnd.y) < 22 {
+                    activeDrag = .arc(arc: selItem.arc, mode: .endHandle)
+                    return
+                }
+            }
+
+            // 2. 命中紫色玻璃指针（宽容 20pt 触控热区）
+            if dist >= 46 && dist <= 136 {
+                let mAtTouch = RhythmDialMath.minute(for: startPt, center: center)
+                var diff = abs(mAtTouch - pointerMinutes)
+                if diff > 720 { diff = 1440 - diff }
+                if diff < 34 {
+                    activeDrag = .pointer
+                    return
+                }
+            }
+
+            // 3. 命中前景弧段
+            if let hit = hitTestArc(at: startPt, layout: layout) {
+                let startMin = RhythmDialMath.minute(for: startPt, center: center)
+                activeDrag = .arc(arc: hit, mode: .moveBody(initialMinute: startMin))
+                return
+            }
+
+            // 4. 空白轨道：短按归位，按住拖画新建
+            if dist >= 56 && dist <= 128 {
+                let snapped = RhythmDialMath.snap(RhythmDialMath.minute(for: startPt, center: center), step: 15)
+                activeDrag = .drawPending(anchorMinute: snapped)
             }
             return
         }
 
-        let tappedMin = RhythmDialMath.minute(for: point, center: center)
-        let tappedLayer = RhythmDialMath.nearestLayer(
-            distance: dist,
-            outerR: outerRadius,
-            midR: middleRadius,
-            innerR: innerRadius
-        )
+        guard moved, let drag = activeDrag else { return }
+        let curMin = RhythmDialMath.minute(for: loc, center: center)
+        let qTick = Int(curMin / 15)
+        if qTick != hapticQuarterTick { hapticQuarterTick = qTick }
 
-        // 优先匹配所点轨道上的弧段，其次匹配相邻轨道
-        let sameLayerHit = arcs.first {
-            $0.kind.layer == tappedLayer && tappedMin >= $0.startMinute - 12 && tappedMin <= $0.endMinute + 12
+        switch drag {
+        case .pointer:
+            selectedArcID = nil
+            scrubbedMinute = curMin
+            tipPillVisible = false
+            pauseTask?.cancel()
+            if preferences.needleTipPillMode == .onStop {
+                pauseTask = Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(160))
+                    guard !Task.isCancelled, scrubbedMinute != nil else { return }
+                    tipPillVisible = true
+                }
+            }
+
+        case let .arc(arc, mode):
+            guard arc.isEditable else { return }
+            selectedArcID = arc.id
+            scrubbedMinute = nil
+            tipPillVisible = false
+            let range = RhythmDialMath.adjustedRange(
+                originalStart: Int(arc.startMinute.rounded()),
+                originalEnd: Int(arc.endMinute.rounded()),
+                mode: mode,
+                pointerMinute: curMin,
+                step: 15
+            )
+            liveDragPreview = (arc.id, range.start, range.end)
+
+        case let .drawPending(anchor), let .draw(anchor):
+            activeDrag = .draw(anchorMinute: anchor)
+            selectedArcID = nil
+            scrubbedMinute = nil
+            tipPillVisible = false
+            let m = RhythmDialMath.snap(curMin, step: 15)
+            liveDrawRange = (min(anchor, m), max(anchor + 15, m))
         }
-        let anyLayerHit = arcs.first {
-            tappedMin >= $0.startMinute - 10 && tappedMin <= $0.endMinute + 10
+    }
+
+    private func handleDragEnded(value: DragGesture.Value,
+                                 layout: DialLayoutResult,
+                                 liveMinutes: Double,
+                                 pointerMinutes: Double) {
+        let moved = hypot(value.translation.width, value.translation.height) > 6
+        let finished = activeDrag
+        activeDrag = nil
+        pauseTask?.cancel()
+
+        guard let finished else {
+            if !moved { resetToNow() }
+            return
         }
 
-        if let hit = sameLayerHit ?? anyLayerHit {
-            withAnimation(.snappy(duration: 0.24)) {
+        if !moved {
+            switch finished {
+            case .pointer:
+                if scrubbedMinute != nil {
+                    resetToNow()
+                } else {
+                    scrubbedMinute = liveMinutes
+                    tipPillVisible = preferences.needleTipPillMode != .off
+                }
+            case let .arc(arc, _):
                 scrubbedMinute = nil
-                selectedArcID = (selectedArcID == hit.id) ? nil : hit.id
+                tipPillVisible = false
+                selectedArcID = (selectedArcID == arc.id) ? nil : arc.id
+            case .drawPending, .draw:
+                resetToNow()
             }
-        } else {
-            // 点空白轨道：紫色玻璃指针优雅转到该时刻，下方弹出「在此刻新建日程」
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
-                selectedArcID = nil
-                scrubbedMinute = Double(RhythmDialMath.snap(tappedMin, step: 15))
-            }
+            liveDragPreview = nil
+            liveDrawRange = nil
+            return
         }
+
+        switch finished {
+        case .pointer:
+            tipPillVisible = preferences.needleTipPillMode != .off
+
+        case let .arc(arc, _):
+            if let preview = liveDragPreview, preview.arcID == arc.id {
+                commitRange(for: arc, start: preview.start, end: preview.end)
+            }
+            liveDragPreview = nil
+
+        case .draw:
+            if let range = liveDrawRange, range.end > range.start {
+                let s = range.start
+                let e = min(1439, max(s + 30, range.end))
+                liveDrawRange = nil
+                onCreateEventRange(s, e)
+            } else {
+                liveDrawRange = nil
+            }
+
+        case .drawPending:
+            liveDrawRange = nil
+            resetToNow()
+        }
+        _ = pointerMinutes
     }
 
-    private func nudgeArc(_ arc: DialArc, deltaMinutes: Int) {
-        let duration = max(15, Int((arc.endMinute - arc.startMinute).rounded()))
-        let nextStart = max(0, min(1439 - duration, Int(arc.startMinute.rounded()) + deltaMinutes))
-        let nextEnd = nextStart + duration
-        commitDrag(arc: arc, start: nextStart, end: nextEnd)
-    }
-
-    private func commitDrag(arc: DialArc, start: Int, end: Int) {
-        switch arc.target {
-        case let .event(eventId, _, _, _):
-            onCommitEventTime(eventId, start, end)
-        case let .shift(dateKey, _, isOvernight) where !isOvernight:
-            onCommitShiftTime(dateKey, start, end)
-        default:
-            break
+    private func hitTestArc(at point: CGPoint, layout: DialLayoutResult) -> DialArc? {
+        let dist = hypot(point.x - center.x, point.y - center.y)
+        let m = RhythmDialMath.minute(for: point, center: center)
+        var best: (arc: DialArc, score: CGFloat)?
+        for item in layout.rendered {
+            let radialDelta = abs(dist - item.radius)
+            let tol = max(11, item.width / 2 + 5)
+            guard radialDelta <= tol else { continue }
+            guard m >= item.arc.startMinute - 10 && m <= item.arc.endMinute + 10 else { continue }
+            if best == nil || radialDelta < best!.score {
+                best = (item.arc, radialDelta)
+            }
         }
+        return best?.arc
     }
 
     private func resolvedArcs(from arcs: [DialArc]) -> [DialArc] {
         guard let preview = liveDragPreview else { return arcs }
         return arcs.map { arc in
             guard arc.id == preview.arcID else { return arc }
-            let startStr = EventClock.text(preview.start)
-            let endStr = EventClock.text(preview.end)
             return DialArc(
-                id: arc.id,
-                title: arc.title,
-                kind: arc.kind,
-                startMinute: Double(preview.start),
-                endMinute: Double(preview.end),
-                colorHex: arc.colorHex,
-                symbol: arc.symbol,
-                timeText: "\(startStr)–\(endStr)",
-                target: arc.target
+                id: arc.id, title: arc.title, kind: arc.kind,
+                startMinute: Double(preview.start), endMinute: Double(preview.end),
+                colorHex: arc.colorHex, symbol: arc.symbol,
+                timeText: "\(EventClock.text(preview.start))–\(EventClock.text(preview.end))",
+                target: arc.target,
+                crossesFromPrevious: arc.crossesFromPrevious,
+                crossesToNext: arc.crossesToNext,
+                spanTag: arc.spanTag
             )
         }
     }
 
-    // MARK: - 时间与无障碍辅助
+    private func nudgeArc(_ arc: DialArc, by delta: Int) {
+        let dur = max(15, Int((arc.endMinute - arc.startMinute).rounded()))
+        let nextStart = max(0, min(1439 - dur, Int(arc.startMinute.rounded()) + delta))
+        commitRange(for: arc, start: nextStart, end: nextStart + dur)
+    }
+
+    private func commitRange(for arc: DialArc, start: Int, end: Int) {
+        switch arc.target {
+        case let .event(id, _, _, _):
+            onCommitEventTime(id, start, end)
+        case let .shift(dayKey, _, isOvernight) where !isOvernight:
+            onCommitShiftTime(dayKey, start, end)
+        default:
+            break
+        }
+    }
+
+    private func resetToNow() {
+        withAnimation(.snappy(duration: 0.24)) {
+            scrubbedMinute = nil
+            tipPillVisible = false
+            selectedArcID = nil
+            focusedLaneIndex = nil
+            liveDrawRange = nil
+            liveDragPreview = nil
+        }
+    }
 
     private func exactMinute(from date: Date) -> Double {
-        let c = ScheduleCalendar.calendar.dateComponents([.hour, .minute, .second], from: date)
-        return Double((c.hour ?? 0) * 60 + (c.minute ?? 0)) + Double(c.second ?? 0) / 60.0
+        let comps = ScheduleCalendar.calendar.dateComponents([.hour, .minute, .second], from: date)
+        return Double(comps.hour ?? 0) * 60.0 + Double(comps.minute ?? 0) + Double(comps.second ?? 0) / 60.0
     }
+}
 
-    private func clockText(from date: Date) -> String {
-        let c = ScheduleCalendar.calendar.dateComponents([.hour, .minute], from: date)
-        return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+// MARK: - 四角微组件液态玻璃样式修饰符
+
+private extension View {
+    func cornerComplicationStyle(_ cornerStyle: DialCornerStyle,
+                                 material: CardMaterialStyle,
+                                 isDark: Bool) -> some View {
+        self
+            .padding(.horizontal, cornerStyle == .plain ? 4 : 9)
+            .padding(.vertical, cornerStyle == .plain ? 3 : 6)
+            .frame(minHeight: 38)
+            .background {
+                if cornerStyle == .liquidGlass {
+                    let shape = RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    switch material {
+                    case .liquidGlass:
+                        shape
+                            .fill(isDark ? AnyShapeStyle(Color.white.opacity(0.08)) : AnyShapeStyle(.ultraThinMaterial))
+                            .overlay(
+                                shape.fill(isDark ? Color.white.opacity(0.03) : Color.white.opacity(0.62))
+                            )
+                            .overlay(
+                                shape.strokeBorder(
+                                    isDark ? Color.white.opacity(0.18) : Color.white.opacity(0.92),
+                                    lineWidth: 0.9
+                                )
+                            )
+                            .shadow(color: .black.opacity(isDark ? 0.26 : 0.06), radius: 10, y: 4)
+                    case .softFrost:
+                        shape
+                            .fill(Palette.card.opacity(0.92))
+                            .overlay(shape.strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.6))
+                    case .pureLight:
+                        shape.fill(Palette.card)
+                    }
+                }
+            }
     }
+}
 
-    private func dialAccessibilityLabel(summary: RhythmDialMath.Summary,
-                                        selectedArc: DialArc?,
-                                        pointerMinutes: Double) -> String {
-        if let arc = selectedArc {
-            return "24小时节律表盘，已选中\(arc.kind.badge)\(arc.title)，\(arc.timeText)"
+// MARK: - 44pt 迷你 24h 表盘缩略图（用于日历单日面板、设置表盘工坊与三架构实时预览）
+
+struct MiniDial24hPreview: View {
+    let arcs: [DialArc]
+    var architecture: DialArchitecture = .smartThreeLane
+    var skinID: DialSkinID = .nativeLight
+    var overlapMode: SchemeCOverlapMode = .thinCompress
+    var size: CGFloat = 46
+
+    var body: some View {
+        let spec = skinID.spec
+        Canvas { context, sz in
+            let c = CGPoint(x: sz.width / 2, y: sz.height / 2)
+            let scale = min(sz.width, sz.height) / 100.0
+            let foreground = arcs.filter { $0.kind != .shift }
+            let sample = foreground.isEmpty ? Self.placeholderArcs : foreground
+
+            func drawMiniArc(r: CGFloat, w: CGFloat, start: Double, end: Double, color: Color) {
+                var p = Path()
+                p.addArc(center: c,
+                         radius: r * scale,
+                         startAngle: .degrees(start / 1440 * 360 - 90),
+                         endAngle: .degrees(max(start + 15, end) / 1440 * 360 - 90),
+                         clockwise: false)
+                context.stroke(p, with: .color(color), style: StrokeStyle(lineWidth: w * scale, lineCap: .round))
+            }
+
+            switch architecture {
+            case .smartThreeLane:
+                let rs: [CGFloat] = [40, 31, 22]
+                for i in 0..<3 {
+                    let r = rs[i] * scale
+                    context.stroke(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
+                                   with: .color(spec.laneColor(i).opacity(0.18)), lineWidth: 6.5 * scale)
+                }
+                let placed = RhythmDialMath.assignLanes(sample, maxLanes: 3).placed
+                for item in placed {
+                    drawMiniArc(r: rs[item.lane], w: 6.5, start: item.arc.startMinute, end: item.arc.endMinute, color: spec.laneColor(item.lane))
+                }
+
+            case .dualAndHabitStar:
+                let rs: [CGFloat] = [40, 31, 22]
+                let cols: [Color] = [spec.laneColor(0), spec.laneColor(2), spec.laneColor(1)]
+                for i in 0..<3 {
+                    let r = rs[i] * scale
+                    context.stroke(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
+                                   with: .color(cols[i].opacity(0.18)), lineWidth: 6.2 * scale)
+                }
+                let placed = RhythmDialMath.assignLanes(sample.filter { $0.kind != .timer }, maxLanes: 2).placed
+                for item in placed {
+                    drawMiniArc(r: rs[item.lane], w: 6.2, start: item.arc.startMinute, end: item.arc.endMinute, color: cols[item.lane])
+                }
+                for m in [480.0, 840.0, 1200.0] {
+                    let pt = RhythmDialMath.point(minute: m, radius: 22 * scale, center: c)
+                    let dr = 2.8 * scale
+                    context.fill(Path(ellipseIn: CGRect(x: pt.x - dr, y: pt.y - dr, width: dr * 2, height: dr * 2)),
+                                 with: .color(cols[2]))
+                }
+
+            case .singleWideRing:
+                let mainR = 32 * scale
+                context.stroke(Path(ellipseIn: CGRect(x: c.x - mainR, y: c.y - mainR, width: mainR * 2, height: mainR * 2)),
+                               with: .color(Color.primary.opacity(0.08)), lineWidth: 16 * scale)
+                let hr = 43 * scale
+                context.stroke(Path(ellipseIn: CGRect(x: c.x - hr, y: c.y - hr, width: hr * 2, height: hr * 2)),
+                               with: .color(spec.laneColor(1).opacity(0.75)), lineWidth: 2.2 * scale)
+                let placed = RhythmDialMath.assignSubLanes(sample, maxCols: overlapMode.maxColumns).placed
+                for item in placed {
+                    let subW = max(2.2, (13.5 - CGFloat(item.totalCols - 1) * 1.1) / CGFloat(item.totalCols))
+                    let rStart: CGFloat = 32 + 6.75 - subW / 2
+                    let r = rStart - CGFloat(item.col) * (subW + 1.1)
+                    drawMiniArc(r: r, w: subW, start: item.arc.startMinute, end: item.arc.endMinute, color: Color(hexString: item.arc.colorHex))
+                }
+            }
         }
-        return String(format: "24小时三层节律表盘，当前时刻 %@，今日共 %d 个时段，已安排 %.1f 小时，自由空隙 %.1f 小时",
-                      EventClock.text(Int(pointerMinutes)),
-                      summary.arcs.count,
-                      summary.busyHours,
-                      summary.freeHours)
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
+
+    private static let placeholderArcs: [DialArc] = [
+        DialArc(id: "p1", title: "", kind: .event, startMinute: 540, endMinute: 680, colorHex: "#2FA4FF", symbol: "calendar", timeText: "", target: .course(courseId: UUID())),
+        DialArc(id: "p2", title: "", kind: .event, startMinute: 610, endMinute: 740, colorHex: "#FF6F47", symbol: "calendar", timeText: "", target: .course(courseId: UUID())),
+        DialArc(id: "p3", title: "", kind: .timer, startMinute: 1140, endMinute: 1260, colorHex: "#32D583", symbol: "bolt", timeText: "", target: .course(courseId: UUID())),
+    ]
 }

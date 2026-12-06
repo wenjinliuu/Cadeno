@@ -65,6 +65,154 @@ extension View {
         return glassEffect(.clear, in: outline)
             .mask(outline.strokeBorder(lineWidth: width).opacity(0.68))
     }
+
+    /// 随用户「卡片材质」偏好自适应的液态玻璃 / 柔和磨砂 / 纯净轻白卡片。
+    func cadenoGlassCard(cornerRadius: CGFloat = 22, padding: CGFloat = 14) -> some View {
+        modifier(CadenoGlassCardModifier(cornerRadius: cornerRadius, padding: padding))
+    }
+
+    /// 轻量环境柔光背景（仅在「液态玻璃」与特色皮肤下透出极淡四色光晕，让玻璃高光与折射自然浮现）。
+    func cadenoCanvasBackground() -> some View {
+        background(CadenoAmbientCanvas().ignoresSafeArea())
+    }
+}
+
+private struct CadenoGlassCardModifier: ViewModifier {
+    let cornerRadius: CGFloat
+    let padding: CGFloat
+
+    @Environment(\.cardMaterialStyle) private var materialStyle
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        content
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                switch materialStyle {
+                case .liquidGlass:
+                    shape
+                        .fill(
+                            colorScheme == .dark
+                                ? AnyShapeStyle(Color.white.opacity(0.065))
+                                : AnyShapeStyle(.ultraThinMaterial)
+                        )
+                        .overlay(
+                            shape.fill(
+                                LinearGradient(
+                                    colors: colorScheme == .dark
+                                        ? [Color.white.opacity(0.09), Color.white.opacity(0.02)]
+                                        : [Color.white.opacity(0.68), Color.white.opacity(0.42)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                        )
+                        .overlay(
+                            shape.strokeBorder(
+                                LinearGradient(
+                                    colors: colorScheme == .dark
+                                        ? [Color.white.opacity(0.22), Color.white.opacity(0.06)]
+                                        : [Color.white.opacity(0.95), Color.black.opacity(0.06)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 0.9
+                            )
+                        )
+                        .shadow(
+                            color: colorScheme == .dark ? .black.opacity(0.28) : .black.opacity(0.055),
+                            radius: colorScheme == .dark ? 14 : 16,
+                            y: 6
+                        )
+                case .softFrost:
+                    shape
+                        .fill(Palette.card.opacity(colorScheme == .dark ? 0.86 : 0.92))
+                        .overlay(
+                            shape.strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05), lineWidth: 0.6)
+                        )
+                case .pureLight:
+                    shape
+                        .fill(Palette.card)
+                }
+            }
+    }
+}
+
+/// 带极淡环境光晕与手账点阵的页面画布（保持表盘区域纯净通透，同时托起液态玻璃高光）。
+struct CadenoAmbientCanvas: View {
+    @Environment(\.dialSkinID) private var skinID
+    @Environment(\.cardMaterialStyle) private var materialStyle
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let spec = skinID.spec
+        let auraOpacity: Double = switch materialStyle {
+        case .liquidGlass: 1.0
+        case .softFrost: 0.42
+        case .pureLight: 0.0
+        }
+
+        ZStack {
+            spec.canvasColor(for: colorScheme)
+
+            if auraOpacity > 0.01 {
+                GeometryReader { geo in
+                    let w = geo.size.width
+                    let h = geo.size.height
+                    ZStack {
+                        RadialGradient(
+                            colors: [spec.laneColor(0).opacity(colorScheme == .dark ? 0.14 : 0.09), .clear],
+                            center: .center, startRadius: 8, endRadius: w * 0.62
+                        )
+                        .frame(width: w * 1.1, height: w * 0.9)
+                        .position(x: w * 0.12, y: h * 0.14)
+
+                        RadialGradient(
+                            colors: [spec.laneColor(1).opacity(colorScheme == .dark ? 0.11 : 0.08), .clear],
+                            center: .center, startRadius: 8, endRadius: w * 0.58
+                        )
+                        .frame(width: w, height: w * 0.9)
+                        .position(x: w * 0.90, y: h * 0.24)
+
+                        RadialGradient(
+                            colors: [spec.needleBottom.opacity(colorScheme == .dark ? 0.13 : 0.075), .clear],
+                            center: .center, startRadius: 8, endRadius: w * 0.58
+                        )
+                        .frame(width: w, height: w)
+                        .position(x: w * 0.16, y: h * 0.68)
+
+                        RadialGradient(
+                            colors: [spec.laneColor(2).opacity(colorScheme == .dark ? 0.10 : 0.07), .clear],
+                            center: .center, startRadius: 8, endRadius: w * 0.60
+                        )
+                        .frame(width: w * 1.1, height: w * 0.9)
+                        .position(x: w * 0.86, y: h * 0.78)
+                    }
+                    .opacity(auraOpacity)
+                }
+            }
+
+            if spec.hasPaperDots {
+                Canvas { context, size in
+                    let step: CGFloat = 16
+                    let dotColor = Color(hexString: "#786040").opacity(0.08)
+                    var y: CGFloat = 8
+                    while y < size.height {
+                        var x: CGFloat = 8
+                        while x < size.width {
+                            context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: 1.4, height: 1.4)), with: .color(dotColor))
+                            x += step
+                        }
+                        y += step
+                    }
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
 }
 
 /// Glass 配置的集中定义。iOS 26 的 Liquid Glass 系统 API 只出现在这个文件里。

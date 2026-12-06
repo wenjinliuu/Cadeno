@@ -21,6 +21,7 @@ struct SettingsScreen: View {
     var body: some View {
         NavigationStack {
             Form {
+                dialStudioSection
                 cadenoHubSection
                 featureSection
                 if shiftsEnabled {
@@ -107,6 +108,47 @@ struct SettingsScreen: View {
         }
     }
 
+
+    // MARK: - 24h 表盘与外观工坊
+
+    private var dialStudioSection: some View {
+        Section("表盘与外观") {
+            NavigationLink {
+                DialStudioView()
+            } label: {
+                HStack(spacing: 12) {
+                    MiniDial24hPreview(
+                        arcs: RhythmDialMath.build(for: store.todayKey, document: document).arcs,
+                        architecture: preferences.dialArchitecture,
+                        skinID: preferences.dialSkinID,
+                        overlapMode: preferences.schemeCOverlapMode,
+                        size: 44
+                    )
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("24h 表盘与皮肤工坊")
+                            .font(.subheadline.weight(.bold))
+                        Text("方案 \(preferences.dialArchitecture.shortCode) · \(preferences.dialSkinID.name) · \(preferences.orbVisualStyle.label)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 3)
+            }
+
+            NavigationLink {
+                StatsScreen(embedded: true)
+            } label: {
+                HStack(spacing: 12) {
+                    SettingsIcon(symbol: "chart.bar.doc.horizontal.fill", tint: Palette.brandBlue)
+                    Text("工时与排班统计报表")
+                    Spacer()
+                    Text("完整版")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
 
     // MARK: - 模块商店与周期引擎
 

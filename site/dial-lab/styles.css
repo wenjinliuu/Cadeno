@@ -856,6 +856,96 @@ button { font-family: var(--font); }
   border-radius: 50%;
   background: var(--brand-coral);
 }
+/* Edge-to-edge cardless month grid + 7-column week view (synced with iOS!) */
+.cal-edge-bleed {
+  margin: 4px -10px 8px;
+  padding: 2px 4px 0;
+}
+.cal-edge-strip {
+  margin: 0 -10px;
+}
+.week-strip-row, .week-allday-row {
+  display: grid;
+  grid-template-columns: 36px repeat(7, 1fr);
+  align-items: center;
+  padding: 2px 4px 4px;
+  border-bottom: 0.5px solid var(--p-glass-edge);
+}
+.ws-gutter { text-align: center; }
+.ws-day {
+  border: none;
+  background: transparent;
+  color: var(--p-ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 0;
+  cursor: pointer;
+}
+.ws-w { font-size: 9px; font-weight: 700; color: var(--p-ink-3); }
+.ws-n {
+  width: 24px; height: 24px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 750;
+}
+.ws-day.today .ws-n { color: var(--brand-blue); }
+.ws-day.selected .ws-n { background: var(--brand-blue); color: #fff; }
+.week-timeline-wrap {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  height: 360px;
+  padding: 6px 4px 0;
+}
+.wt-hours {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 8.5px;
+  font-weight: 650;
+  color: var(--p-ink-3);
+  text-align: right;
+  padding-right: 5px;
+  padding-bottom: 24px;
+}
+.wt-cols {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  border-top: 0.5px solid var(--p-glass-edge);
+  background: repeating-linear-gradient(to bottom, transparent, transparent 49px, var(--p-glass-edge) 50px);
+}
+.wt-col { border-left: 0.5px solid var(--p-glass-edge); height: 100%; }
+.wt-col.today-col { background: rgba(47, 164, 255, 0.05); }
+.wt-now-line {
+  position: absolute;
+  left: -34px;
+  right: 0;
+  height: 1.5px;
+  background: #FF453A;
+  z-index: 3;
+}
+.wt-now-line span {
+  position: absolute;
+  left: 0;
+  top: -7px;
+  font-size: 7.5px;
+  font-weight: 800;
+  background: #FF453A;
+  color: #fff;
+  padding: 1px 4px;
+  border-radius: 99px;
+}
+.wt-block {
+  position: absolute;
+  border-radius: 5px;
+  padding: 2px 3px;
+  font-size: 8.2px;
+  font-weight: 750;
+  overflow: hidden;
+  line-height: 1.2;
+  cursor: pointer;
+}
 
 /* ===== TAB 3: ACCUMULATE (Pure Native Optical Glass Jar — De-cluttered!) ===== */
 .jar-period-btn {

@@ -311,7 +311,8 @@ const state = {
   focusedLane: null,
   demoSpin: false,
   drag: null,
-  // Calendar state
+  // Calendar state (edge-to-edge cardless month grid + week view + cycle generator)
+  calViewMode: 'month',       // 'month' | 'week'
   calSelectedDay: 6,
   calLayers: { shift: true, habits: true, mood: true, reminders: true },
   // Accumulate state
@@ -806,16 +807,17 @@ function renderTabAuditCard() {
   } else if (state.activeTab === 'calendar') {
     card.innerHTML = `
       <div class="ctrl-head">
-        <span class="ctrl-title">正在审计：日历页（跨天色条 + 统一提醒 + 迷你表盘）</span>
-        <span class="tab-audit-pill">图层收进气泡</span>
+        <span class="ctrl-title">正在审计：日历页（无卡片铺满 + 周视图 + 循环排班）</span>
+        <span class="tab-audit-pill">已同步 iOS 终版</span>
       </div>
       <div style="font-size:12px;color:var(--ink-2);margin-bottom:10px;">
-        点月历任意一天看下方液态玻璃单日面板与 <b>46px 迷你 24h 表盘</b>；红点代表有「N天后提醒」，连续蓝条是「跨多天日程」。
+        保持你喜欢的<b>全宽无卡片铺满月历</b>；顶栏新增 <b>月 / 周</b> 一键切七列周视图、保留 <b>循环排班</b>（✦）直达按钮，图层与批量多选收进右上角气泡。
       </div>
       <div class="pill-group">
-        <button class="ctrl-pill action" onclick="openCalendarLayersPopover()">试：图层气泡开关</button>
-        <button class="ctrl-pill action" onclick="selectCalDay(8)">点选 12月8日（含提醒）</button>
-        <button class="ctrl-pill action" onclick="selectCalDay(6)">回到今天（12月6日）</button>
+        <button class="ctrl-pill ${state.calViewMode === 'month' ? 'active' : ''}" onclick="setCalViewMode('month')">月视图（无卡片铺满）</button>
+        <button class="ctrl-pill ${state.calViewMode === 'week' ? 'active' : ''}" onclick="setCalViewMode('week')">周视图（七列时间轴）</button>
+        <button class="ctrl-pill action" onclick="openCycleGeneratorPopover()">试：循环排班</button>
+        <button class="ctrl-pill action" onclick="openCalendarLayersPopover()">试：图层气泡</button>
       </div>
     `;
   } else if (state.activeTab === 'settings') {
@@ -1335,27 +1337,76 @@ function renderCalendarTab(vp) {
         ? [{ id: 'ce1', title: '杭州出差返程', start: 540, end: 720, color: '#2FA4FF', done: false, spanTag: '第3/3天' }, { id: 'ce2', title: '差旅报销整理', start: 960, end: 1020, color: '#FF6F47', done: false }]
         : [{ id: 'ce3', title: '常规重点推进', start: 600, end: 720, color: '#2FA4FF', done: selD < 6 }, { id: 'ce4', title: '晚间运动', start: 1170, end: 1230, color: '#32D583', done: selD < 6 }]);
 
+  const weekStripDays = [
+    { d: 1, w: '二', dots: ['#2FA4FF'] }, { d: 2, w: '三', dots: ['#32D583'] },
+    { d: 3, w: '四', dots: ['#2FA4FF','#FFB020'] }, { d: 4, w: '五', dots: ['#32D583'] },
+    { d: 5, w: '六', dots: ['#2FA4FF'] }, { d: 6, w: '日', dots: ['#2FA4FF','#FF6F47','#32D583'] },
+    { d: 7, w: '一', dots: ['#2FA4FF'] }
+  ];
+  const weekBlocks = [
+    { col: 0, top: 26, h: 36, colHex: '#2FA4FF', title: '周例会' },
+    { col: 1, top: 68, h: 40, colHex: '#32D583', title: '健身' },
+    { col: 2, top: 34, h: 48, colHex: '#FF6F47', title: '评审' },
+    { col: 4, top: 18, h: 52, colHex: '#2FA4FF', title: '出差' },
+    { col: 5, top: 30, h: 38, colHex: '#2FA4FF', title: '周会' },
+    { col: 5, top: 78, h: 42, colHex: '#FF6F47', title: '电话' },
+    { col: 5, top: 138, h: 36, colHex: '#32D583', title: '训练' },
+    { col: 6, top: 24, h: 44, colHex: '#2FA4FF', title: '返程' }
+  ];
+
   vp.innerHTML = `
     <div class="p-header">
       <div>
         <h2 class="p-date-title">2026年 12月</h2>
-        <div class="p-date-sub">图层已收进气泡 · 提醒与倒数统一视图</div>
+        <div class="p-date-sub">${state.calViewMode === 'week' ? '七列时间轴周视图 · 左右滑翻周' : '无卡片全宽铺满 · 保留循环排班'}</div>
       </div>
       <div class="top-pill-group lg-surface">
-        <button class="top-icon-btn" title="图层开关" onclick="openCalendarLayersPopover()">${uiIcon('layers', 15)}</button>
-        ${isShift ? `<button class="top-icon-btn" title="循环排班" onclick="showToast('Tier 3 独立页：循环排班生成器')">${uiIcon('repeat', 14)}</button>` : ''}
+        <button class="top-icon-btn ${state.calViewMode === 'week' ? 'active' : ''}" title="切换月/周视图" onclick="setCalViewMode(state.calViewMode==='month'?'week':'month')" style="font-size:11px;font-weight:850;">${state.calViewMode === 'month' ? '周' : '月'}</button>
+        ${isShift ? `<button class="top-icon-btn" title="循环排班" onclick="openCycleGeneratorPopover()">${uiIcon('sparkle', 14)}</button>` : ''}
+        ${state.calViewMode === 'month' ? `<button class="top-icon-btn" title="图层与批量" onclick="openCalendarLayersPopover()">${uiIcon('layers', 15)}</button>` : ''}
         <button class="top-icon-btn" title="回到今天" onclick="selectCalDay(6)" style="font-size:10.5px;font-weight:850;color:var(--brand-blue);">今</button>
       </div>
     </div>
 
-    <div class="glass-card lg-surface" style="padding:10px 8px 11px;">
-      <div class="cal-weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
-      <div class="cal-grid">${gridHtml}</div>
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding:0 4px;font-size:9.5px;color:var(--p-ink-3);">
-        <span style="display:inline-flex;align-items:center;gap:4px;"><i style="width:12px;height:3.5px;border-radius:9px;background:#2FA4FF;display:inline-block;"></i>跨天日程（杭州出差 5–7日）</span>
-        <span style="display:inline-flex;align-items:center;gap:4px;"><i style="width:5px;height:5px;border-radius:50%;background:#FF6F47;display:inline-block;"></i>N天后提醒</span>
+    ${state.calViewMode === 'week' ? `
+      <div class="cal-edge-strip">
+        <div class="week-strip-row">
+          <span class="ws-gutter"></span>
+          ${weekStripDays.map(it => `
+            <button class="ws-day ${it.d === 6 ? 'today' : ''} ${it.d === selD ? 'selected' : ''}" onclick="selectCalDay(${it.d})">
+              <span class="ws-w">${it.w}</span>
+              <span class="ws-n">${it.d}</span>
+              <span class="cal-dots">${it.dots.map(c => `<i style="background:${c};"></i>`).join('')}</span>
+            </button>
+          `).join('')}
+        </div>
+        <div class="week-allday-row">
+          <span class="ws-gutter" style="font-size:8.5px;color:var(--p-ink-3);">全天</span>
+          <div style="grid-column:2 / span 7;display:grid;grid-template-columns:repeat(7,1fr);">
+            <div style="grid-column:5 / span 3;background:rgba(47,164,255,0.18);color:#0c74c9;font-size:8.5px;font-weight:750;padding:2px 6px;border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">杭州出差 · 跨3天</div>
+          </div>
+        </div>
+        <div class="week-timeline-wrap">
+          <div class="wt-hours">${['08:00','10:00','12:00','14:00','16:00','18:00','20:00'].map(h => `<span>${h}</span>`).join('')}</div>
+          <div class="wt-cols">
+            ${[0,1,2,3,4,5,6].map(c => `<div class="wt-col ${c === 5 ? 'today-col' : ''}"></div>`).join('')}
+            <div class="wt-now-line" style="top:180px;"><span>14:25</span></div>
+            ${weekBlocks.map(b => `
+              <div class="wt-block" style="left:calc(${b.col} * (100% / 7) + 2px);width:calc(100% / 7 - 4px);top:${b.top}px;height:${b.h}px;background:${b.colHex}24;border-left:2.5px solid ${b.colHex};color:${b.colHex};" onclick="openQuickEventSheet(600,660)">${b.title}</div>
+            `).join('')}
+          </div>
+        </div>
       </div>
-    </div>
+    ` : `
+      <!-- 保持无卡片、全宽铺满的月历网格 -->
+      <div class="cal-edge-bleed">
+        <div class="cal-weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+        <div class="cal-grid">${gridHtml}</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin:8px 6px 10px;font-size:9.5px;color:var(--p-ink-3);">
+          <span style="display:inline-flex;align-items:center;gap:4px;"><i style="width:12px;height:3.5px;border-radius:9px;background:#2FA4FF;display:inline-block;"></i>跨天日程（杭州出差 5–7日）</span>
+          <span style="display:inline-flex;align-items:center;gap:4px;"><i style="width:5px;height:5px;border-radius:50%;background:#FF6F47;display:inline-block;"></i>N天后提醒</span>
+        </div>
+      </div>
 
     <div class="glass-card lg-surface">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:9px;">
@@ -1405,9 +1456,12 @@ function renderCalendarTab(vp) {
         `).join('')}
       </div>
     </div>
+    `}
   `;
 
-  buildDialSVG(document.getElementById('calMiniDial'), 'A', { mini: true, uid: 'calmini', customEvents: dayEvents });
+  if (state.calViewMode === 'month') {
+    buildDialSVG(document.getElementById('calMiniDial'), 'A', { mini: true, uid: 'calmini', customEvents: dayEvents });
+  }
 }
 
 /* ===== TAB 3: ACCUMULATE (Pure Native Glass Jar — De-cluttered!) ===== */
@@ -2528,6 +2582,19 @@ function dropRandomBall(kind) {
 
 /* Calendar & Insights & Settings helpers */
 function selectCalDay(d) { state.calSelectedDay = d; renderPhone(); }
+function setCalViewMode(m) { state.calViewMode = m; renderPhone(); }
+function openCycleGeneratorPopover() {
+  openOverlay(`
+    <div class="inphone-popover" style="margin-top:110px;">
+      <strong style="font-size:13px;display:block;margin-bottom:6px;">循环排班生成器（完整保留）</strong>
+      <div style="font-size:11px;opacity:0.72;margin-bottom:8px;">iOS 端点击顶栏 ✦ 直接打开原版 <code>CycleGeneratorSheet</code>，一键铺满全年：</div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <button class="mini-btn blue" style="justify-content:space-between;padding:8px 12px;" onclick="setPersona('shift');closeOverlay();showToast('已套用「四班二运转」示例');"><span>四班二运转（白白夜夜休休）</span><span>应用</span></button>
+        <button class="mini-btn" style="justify-content:space-between;padding:8px 12px;" onclick="closeOverlay();showToast('iOS 原版支持任意自定义周期模板');"><span>做一休一 / 上四休二 / 三班倒</span><span>保留</span></button>
+      </div>
+    </div>
+  `, true);
+}
 function setInsightsLens(l) { state.insightsLens = l; renderPhone(); }
 function shiftInsightsMonth(delta) {
   state.insightsMonth = ((state.insightsMonth - 1 + delta + 12) % 12) + 1;
