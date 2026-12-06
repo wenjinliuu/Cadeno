@@ -383,9 +383,9 @@ enum RhythmDialMath {
         let foregroundArcs = arcs.filter { $0.kind != .shift }
         let overtimeHours = max(0, document.record(on: dateKey)?.manualOvertime ?? 0)
 
-        // 合并前景时间块计算净忙碌与自由空隙（排班不再把整天占满）
-        let measurePool = foregroundArcs.isEmpty ? arcs : foregroundArcs
-        let intervals = measurePool.map { ($0.startMinute, $0.endMinute) }.sorted { $0.0 < $1.0 }
+        // 合并全部已启用时间块（含已排班次）计算净忙碌与自由空隙；
+        // 关闭排班模块时 arcs 本身不含 .shift，且新增计时/日程不会让 freeHours 反向跳高。
+        let intervals = arcs.map { ($0.startMinute, $0.endMinute) }.sorted { $0.0 < $1.0 }
         var merged: [(Double, Double)] = []
         for interval in intervals {
             if let last = merged.last, interval.0 <= last.1 {
@@ -1428,7 +1428,7 @@ struct RhythmDial24hView: View {
                     let dt = diff >= 60 ? "\(diff / 60)h\(diff % 60 > 0 ? "\(diff % 60)m" : "")" : "\(diff)m"
                     return "\(dt)后 · \(next.title)"
                 }
-                return String(format: "自由 %.1fh", summary.freeHours)
+                return summary.foregroundArcs.isEmpty ? "全天从容" : "余下空闲"
             }()
             Text(pillText)
                 .font(.system(size: 9.2, weight: .bold))
