@@ -250,7 +250,7 @@ struct MoodSmileyOrb: View {
                     )
                 )
 
-            MinimalMoodGlyphCanvas(mood: mood)
+            MinimalMoodGlyphCanvas(mood: mood, size: size)
 
             Circle()
                 .strokeBorder(
@@ -390,68 +390,67 @@ struct MoodFaceCanvas: View {
 /// 风格 3（极简情绪色珠）的抽象几何情绪符号。
 private struct MinimalMoodGlyphCanvas: View {
     let mood: MoodLevel
+    let size: CGFloat
 
     var body: some View {
-        Canvas { context, size in
-            let w = size.width
-            let h = size.height
-            let white = Color.white
+        switch mood {
+        case .tired:
+            Image(systemName: "moon.fill")
+                .font(.system(size: max(7, size * 0.38), weight: .semibold))
+                .foregroundStyle(Color.white.opacity(0.92))
+        case .low:
+            Image(systemName: "drop")
+                .font(.system(size: max(7, size * 0.38), weight: .semibold))
+                .foregroundStyle(Color.white.opacity(0.92))
+        case .radiant, .calm, .okay:
+            Canvas { context, sz in
+                let w = sz.width
+                let h = sz.height
+                let white = Color.white
 
-            switch mood {
-            case .radiant:
-                var spark = Path()
-                spark.move(to: CGPoint(x: w * 0.50, y: h * 0.27))
-                spark.addCurve(to: CGPoint(x: w * 0.73, y: h * 0.50),
-                               control1: CGPoint(x: w * 0.52, y: h * 0.41),
-                               control2: CGPoint(x: w * 0.59, y: h * 0.48))
-                spark.addCurve(to: CGPoint(x: w * 0.50, y: h * 0.73),
-                               control1: CGPoint(x: w * 0.59, y: h * 0.52),
-                               control2: CGPoint(x: w * 0.52, y: h * 0.59))
-                spark.addCurve(to: CGPoint(x: w * 0.27, y: h * 0.50),
-                               control1: CGPoint(x: w * 0.48, y: h * 0.59),
-                               control2: CGPoint(x: w * 0.41, y: h * 0.52))
-                spark.addCurve(to: CGPoint(x: w * 0.50, y: h * 0.27),
-                               control1: CGPoint(x: w * 0.41, y: h * 0.48),
-                               control2: CGPoint(x: w * 0.48, y: h * 0.41))
-                spark.closeSubpath()
-                context.fill(spark, with: .color(white.opacity(0.92)))
+                switch mood {
+                case .radiant:
+                    var spark = Path()
+                    spark.move(to: CGPoint(x: w * 0.50, y: h * 0.27))
+                    spark.addCurve(to: CGPoint(x: w * 0.73, y: h * 0.50),
+                                   control1: CGPoint(x: w * 0.52, y: h * 0.41),
+                                   control2: CGPoint(x: w * 0.59, y: h * 0.48))
+                    spark.addCurve(to: CGPoint(x: w * 0.50, y: h * 0.73),
+                                   control1: CGPoint(x: w * 0.59, y: h * 0.52),
+                                   control2: CGPoint(x: w * 0.52, y: h * 0.59))
+                    spark.addCurve(to: CGPoint(x: w * 0.27, y: h * 0.50),
+                                   control1: CGPoint(x: w * 0.48, y: h * 0.59),
+                                   control2: CGPoint(x: w * 0.41, y: h * 0.52))
+                    spark.addCurve(to: CGPoint(x: w * 0.50, y: h * 0.27),
+                                   control1: CGPoint(x: w * 0.41, y: h * 0.48),
+                                   control2: CGPoint(x: w * 0.48, y: h * 0.41))
+                    spark.closeSubpath()
+                    context.fill(spark, with: .color(white.opacity(0.92)))
 
-            case .calm:
-                var wave1 = Path()
-                wave1.move(to: CGPoint(x: w * 0.27, y: h * 0.45))
-                wave1.addQuadCurve(to: CGPoint(x: w * 0.50, y: h * 0.45), control: CGPoint(x: w * 0.385, y: h * 0.355))
-                wave1.addQuadCurve(to: CGPoint(x: w * 0.73, y: h * 0.45), control: CGPoint(x: w * 0.615, y: h * 0.545))
-                context.stroke(wave1, with: .color(white.opacity(0.92)),
-                               style: StrokeStyle(lineWidth: max(1.2, w * 0.044), lineCap: .round))
+                case .calm:
+                    var wave1 = Path()
+                    wave1.move(to: CGPoint(x: w * 0.27, y: h * 0.45))
+                    wave1.addQuadCurve(to: CGPoint(x: w * 0.50, y: h * 0.45), control: CGPoint(x: w * 0.385, y: h * 0.355))
+                    wave1.addQuadCurve(to: CGPoint(x: w * 0.73, y: h * 0.45), control: CGPoint(x: w * 0.615, y: h * 0.545))
+                    context.stroke(wave1, with: .color(white.opacity(0.92)),
+                                   style: StrokeStyle(lineWidth: max(1.2, w * 0.044), lineCap: .round))
 
-                var wave2 = Path()
-                wave2.move(to: CGPoint(x: w * 0.31, y: h * 0.58))
-                wave2.addQuadCurve(to: CGPoint(x: w * 0.50, y: h * 0.58), control: CGPoint(x: w * 0.405, y: h * 0.51))
-                wave2.addQuadCurve(to: CGPoint(x: w * 0.69, y: h * 0.58), control: CGPoint(x: w * 0.595, y: h * 0.65))
-                context.stroke(wave2, with: .color(white.opacity(0.70)),
-                               style: StrokeStyle(lineWidth: max(1.1, w * 0.040), lineCap: .round))
+                    var wave2 = Path()
+                    wave2.move(to: CGPoint(x: w * 0.31, y: h * 0.58))
+                    wave2.addQuadCurve(to: CGPoint(x: w * 0.50, y: h * 0.58), control: CGPoint(x: w * 0.405, y: h * 0.51))
+                    wave2.addQuadCurve(to: CGPoint(x: w * 0.69, y: h * 0.58), control: CGPoint(x: w * 0.595, y: h * 0.65))
+                    context.stroke(wave2, with: .color(white.opacity(0.70)),
+                                   style: StrokeStyle(lineWidth: max(1.1, w * 0.040), lineCap: .round))
 
-            case .okay:
-                let ring = Path(ellipseIn: CGRect(x: w * 0.34, y: h * 0.34, width: w * 0.32, height: h * 0.32))
-                context.stroke(ring, with: .color(white.opacity(0.86)), lineWidth: max(1.2, w * 0.044))
-                let dot = Path(ellipseIn: CGRect(x: w * 0.452, y: h * 0.452, width: w * 0.096, height: h * 0.096))
-                context.fill(dot, with: .color(white.opacity(0.95)))
+                case .okay:
+                    let ring = Path(ellipseIn: CGRect(x: w * 0.34, y: h * 0.34, width: w * 0.32, height: h * 0.32))
+                    context.stroke(ring, with: .color(white.opacity(0.86)), lineWidth: max(1.2, w * 0.044))
+                    let dot = Path(ellipseIn: CGRect(x: w * 0.452, y: h * 0.452, width: w * 0.096, height: h * 0.096))
+                    context.fill(dot, with: .color(white.opacity(0.95)))
 
-            case .tired:
-                let moon = context.resolve(
-                    Image(systemName: "moon.fill")
-                        .font(.system(size: w * 0.38, weight: .semibold))
-                        .foregroundStyle(white.opacity(0.92))
-                )
-                context.draw(moon, at: CGPoint(x: w * 0.5, y: h * 0.5))
-
-            case .low:
-                let drop = context.resolve(
-                    Image(systemName: "drop")
-                        .font(.system(size: w * 0.38, weight: .semibold))
-                        .foregroundStyle(white.opacity(0.92))
-                )
-                context.draw(drop, at: CGPoint(x: w * 0.5, y: h * 0.5))
+                case .tired, .low:
+                    break
+                }
             }
         }
     }
