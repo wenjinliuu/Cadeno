@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   test:
-    uses: wenjinliuu/ios-ci-workflows/.github/workflows/build-test.yml@fc4ec9eb16621b1001d0a3a12c58370d79f64f33
+    uses: wenjinliuu/ios-ci-workflows/.github/workflows/build-test.yml@d179616b562033595b0b3f2b00ccc93524fdfb42
     with:
       suite: ${{ inputs.suite || '' }}   # 空：PR 和分支跑快线，推送到 main 跑慢线
       record_snapshots: ${{ inputs.record_snapshots || false }}
